@@ -27,6 +27,13 @@ priv enum SortMode {
 priv enum RecordKind {
   Statement(Bool)
   Query(Array[Char], SortMode)
+  HashThreshold(Int32)
+}
+
+///|
+priv enum Expected {
+  Values(Array[String])
+  Hashed(Int32, String)
 }
 
 ///|
@@ -34,7 +41,18 @@ priv struct Record {
   kind : RecordKind
   line : Int32
   sql : String
-  expected : Array[String]
+  expected : Expected
+  hash_threshold : Int32?
+}
+
+///|
+fn count_token(token : StringView, line : Int32) -> Int32 raise TestFailure {
+  guard !token.is_empty() && token.iter().all(ch => ch >= '0' && ch <= '9') else {
+    raise TestFailure(line, "expected a non-negative decimal count")
+  }
+  @string.parse_int(token) catch {
+    _ => raise TestFailure(line, "decimal count is out of range")
+  }
 }
 
 ///|
@@ -50,6 +68,7 @@ fn parse_header(
   match tokens {
     ["statement", "ok"] => Statement(true)
     ["statement", "error"] => Statement(false)
+    ["hash-threshold", threshold] => HashThreshold(count_token(threshold, line))
     ["query", types, ..] if tokens.length() <= 3 => {
       let columns = []
       for ch in types {
@@ -83,6 +102,7 @@ fn parse(
     .collect()
   let records = []
   let mut i = 0
+  let mut hash_threshold = None
   while i < lines.length() {
     let header = lines[i].trim()
     i += 1
@@ -91,6 +111,10 @@ fn parse(
     }
     let line = i
     let kind = parse_header(header, line)
+    if kind is HashThreshold(threshold) {
+      hash_threshold = Some(threshold)
+      continue
+    }
     let sql = []
     while i < lines.length() &&
           !lines[i].trim().is_empty() &&
@@ -99,44 +123,62 @@ fn parse(
       i += 1
     }
     guard !sql.is_empty() else { raise TestFailure(line, "missing SQL") }
-    let expected = []
+    let mut expected = Values([])
     if kind is Query(columns, _) {
       guard i < lines.length() && lines[i].trim() == "----" else {
         raise TestFailure(line, "missing query result separator")
       }
       i += 1
-      while i < lines.length() && !lines[i].is_empty() {
-        let value = lines[i]
-        if value.split_once(" values hashing to ") is Some((count, hash)) &&
-          !count.is_empty() &&
-          count.iter().all(ch => ch >= '0' && ch <= '9') &&
-          hash.length() == 32 &&
-          hash
-          .iter()
-          .all(ch => (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f')) {
-          raise TestFailure(i + 1, "hashed results are unsupported")
+      if lines.get(i) is Some(value) &&
+        value.split_once(" values hashing to ") is Some((count, hash)) &&
+        !count.is_empty() &&
+        count.iter().all(ch => ch >= '0' && ch <= '9') &&
+        hash.length() == 32 &&
+        hash
+        .iter()
+        .all(ch => (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f')) {
+        let count = count_token(count, i + 1)
+        guard count % columns.length() == 0 else {
+          raise TestFailure(
+            i + 1,
+            "hashed value count does not match column count",
+          )
         }
-        if tab_separated {
-          let fields = value.split("\t").collect()
-          guard fields.length() == columns.length() else {
-            raise TestFailure(
-              i + 1,
-              "expected \{columns.length()} tab-separated values",
-            )
-          }
-          for field in fields {
-            expected.push(field.to_owned())
-          }
-        } else {
-          expected.push(value.to_owned())
-        }
+        expected = Hashed(count, hash.to_owned())
         i += 1
-      }
-      guard expected.length() % columns.length() == 0 else {
-        raise TestFailure(line, "expected result does not match column count")
+        guard i == lines.length() || lines[i].is_empty() else {
+          raise TestFailure(
+            i + 1,
+            "hashed result must occupy the whole result block",
+          )
+        }
+      } else {
+        let values = []
+        while i < lines.length() && !lines[i].is_empty() {
+          let value = lines[i]
+          if tab_separated {
+            let fields = value.split("\t").collect()
+            guard fields.length() == columns.length() else {
+              raise TestFailure(
+                i + 1,
+                "expected \{columns.length()} tab-separated values",
+              )
+            }
+            for field in fields {
+              values.push(field.to_owned())
+            }
+          } else {
+            values.push(value.to_owned())
+          }
+          i += 1
+        }
+        guard values.length() % columns.length() == 0 else {
+          raise TestFailure(line, "expected result does not match column count")
+        }
+        expected = Values(values)
       }
     }
-    records.push({ kind, line, sql: sql.join("\n"), expected, })
+    records.push({ kind, line, sql: sql.join("\n"), expected, hash_threshold, })
   }
   if records.is_empty() {
     raise TestFailure(1, "no test records")
@@ -215,8 +257,43 @@ fn compare_query(
   if order is ValueSort {
     actual.sort_by(compare_values)
   }
-  for i in 0..<record.expected.length().max(actual.length()) {
-    let expected = record.expected.get(i)
+  if record.hash_threshold is Some(threshold) {
+    let hash_required = threshold > 0 && actual.length() > threshold
+    if hash_required != (record.expected is Hashed(_, _)) {
+      raise TestFailure(
+        record.line,
+        "result format disagrees with hash-threshold \{threshold} for \{actual.length()} values",
+      )
+    }
+  }
+  let expected_values = match record.expected {
+    Values(values) => values
+    Hashed(expected_count, expected_hash) => {
+      guard actual.length() == expected_count else {
+        raise TestFailure(
+          record.line,
+          "expected \{expected_count} hashed values, got \{actual.length()}\nSQL: \{record.sql}",
+        )
+      }
+      let digest = @md5.Digest::new()
+      for value in actual {
+        for byte in @utf8.encode(value) {
+          digest.write(byte)
+        }
+        digest.write(b'\n')
+      }
+      let observed = digest.check_sum()
+      if observed != expected_hash {
+        raise TestFailure(
+          record.line,
+          "result hash: expected \{expected_hash}, got \{observed} (\{expected_count} values)\nSQL: \{record.sql}",
+        )
+      }
+      return
+    }
+  }
+  for i in 0..<expected_values.length().max(actual.length()) {
+    let expected = expected_values.get(i)
     let observed = actual.get(i)
     if expected != observed {
       let a = expected
@@ -245,6 +322,7 @@ pub fn run(
   let records = parse(source, tab_separated)
   for record in records {
     match record.kind {
+      HashThreshold(_) => ()
       Statement(ok) =>
         match execute(record.sql) {
           Ok(_) if !ok =>

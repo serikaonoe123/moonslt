@@ -21,8 +21,9 @@ The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLit
 - Library callers may set `tab_separated=true` to read one expected row per line with tab-separated columns.
 - `nosort`, `rowsort` and `valuesort`. Write expected values in their final comparison order.
 - `NULL` and `(empty)` represent SQL NULL and an empty text value.
+- A result block can contain `N values hashing to <md5>`. MoonSLT counts the rendered values and hashes the sorted result with one UTF-8 line per value. An explicit `hash-threshold N` applies to subsequent queries and selects the hash format when the value count exceeds `N`. A threshold of zero selects inline results. Files without a threshold use the format declared in each result block.
 
-Each record is separated by a blank line. The current implementation reports unsupported directives such as `hash-threshold`, conditional records and labeled queries as errors. [SQLLogicTest format overview](https://duckdb.org/dev/sqllogictest/intro) · [SQLite adapter dependency](https://mooncakes.io/docs/moonbit-community/sqlite3)
+Each record is separated by a blank line. The current implementation reports conditional records and labeled queries as unsupported. [SQLLogicTest format overview](https://duckdb.org/dev/sqllogictest/intro) · [SQLite adapter dependency](https://mooncakes.io/docs/moonbit-community/sqlite3)
 
 ## Run the unit tests
 
@@ -31,3 +32,16 @@ moon test --target native --deny-warn
 ```
 
 The root package also runs its unit tests on JS. MIT license.
+
+## Verify the original SQLite test corpus
+
+The original `select1.test` fixture passed with 1,031 records, including 909 MD5 assertions. The download below uses a fixed revision. [Source fixture](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/select1.test) · [Fixture license](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/COPYRIGHT.md) · [MoonBit MD5 dependency](https://mooncakes.io/docs/gmlewis/md5)
+
+```powershell
+New-Item -ItemType Directory -Path _build -Force | Out-Null
+curl.exe --fail --location --output _build/original-select1.test https://raw.githubusercontent.com/gregrahn/sqllogictest/c93ac416f05635ff5cc490009add936d9753d01d/test/select1.test
+Get-FileHash -Algorithm SHA256 -LiteralPath _build/original-select1.test
+moon run cmd/moonslt --target native -- _build/original-select1.test
+```
+
+The fixture SHA-256 is `e93b83d64d06f78aee0e690455b6c604e86ad9a339f77d927a782cefb6b0e1d5`.
