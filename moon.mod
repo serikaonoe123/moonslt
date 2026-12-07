@@ -1,0 +1,14 @@
+name = "serikaonoe123/moonslt"
+
+version = "0.1.0"
+
+license = "MIT"
+
+description = "An embeddable SQLLogicTest runner for MoonBit"
+
+preferred_target = "native"
+
+import {
+  "moonbit-community/sqlite3@0.2.5",
+  "moonbitlang/async@0.22.11",
+}

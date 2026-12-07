@@ -1,0 +1,25 @@
+# SQLite smoke test for MoonSLT.
+
+statement ok
+CREATE TABLE sample (id INTEGER PRIMARY KEY, value TEXT)
+
+statement ok
+INSERT INTO sample VALUES (2, ''), (1, NULL), (3, 'MoonBit')
+
+statement error
+INSERT INTO sample VALUES (1, 'duplicate')
+
+query IT rowsort
+SELECT id, value FROM sample ORDER BY id DESC
+----
+1
+NULL
+2
+(empty)
+3
+MoonBit
+
+query I
+SELECT COUNT(*) FROM sample WHERE value IS NULL
+----
+1

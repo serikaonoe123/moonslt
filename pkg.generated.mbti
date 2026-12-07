@@ -1,0 +1,26 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "serikaonoe123/moonslt"
+
+// Values
+pub fn run(String, execute~ : (String) -> Result[Unit, String], query~ : (String) -> Result[QueryResult, String]) -> Int32 raise TestFailure
+
+// Errors
+pub suberror TestFailure {
+  TestFailure(Int32, String)
+}
+
+// Types and methods
+pub(all) enum Cell {
+  Null
+  Integer(Int64)
+  Text(String)
+}
+
+pub(all) struct QueryResult {
+  columns : Int32
+  rows : Array[Array[Cell]]
+}
+
+// Type aliases
+
+// Traits

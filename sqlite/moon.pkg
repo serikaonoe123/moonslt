@@ -1,0 +1,6 @@
+import {
+  "serikaonoe123/moonslt" @slt,
+  "moonbit-community/sqlite3",
+}
+
+supported_targets = "native"
