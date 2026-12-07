@@ -18,3 +18,9 @@ The SHA-256 is `b0fb534e15034e89eadf47077bc79f3490ff6940ef694753e6b8cff34ebbd3e8
 MoonDB's CI already builds its native SQLite driver and fetches the DuckDB shared library for the native DuckDB job. A trial integration can run this fixture alongside its existing driver contract tests. [MoonDB CI](https://github.com/moonbitstack/moondb/blob/master/.github/workflows/ci.yml)
 
 This example exercises nonempty integer and text results. MoonDB's `Driver.query` returns its column names on each row. An empty result therefore has no column metadata, so this adapter reports an explicit error if it encounters one. The main repository's SQLite CLI reads column metadata from the prepared statement and supports empty results.
+
+## Empty-result compatibility experiment
+
+A local MoonDB patch adds `Driver.query_result`. The SQLite and DuckDB drivers preserve column names from the same execution that produces the rows. MoonSLT uses the length of that column list to check the query header.
+
+On Windows, both patched drivers passed the unmodified DuckDB empty-table fixture. Changing its `query I` header to `query II` made both report that line 8 expected two columns and got one. The earlier UNION fixture still passed. This experiment uses the local MoonDB revision `3d8599e`. The published-driver example above uses its existing dependency versions. [Empty-table test fixture](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/select/test_select_empty_table.test)
