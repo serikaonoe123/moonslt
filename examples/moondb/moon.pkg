@@ -1,0 +1,13 @@
+import {
+  "serikaonoe123/moonslt" @slt,
+  "moonbitstack/moondb" @db,
+  "moonbitstack/moonsqlite",
+  "moonbitstack/moonduckdb",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/stdio",
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "native"

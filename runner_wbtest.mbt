@@ -38,6 +38,36 @@ test "a NULL and empty string mismatch points to the query" {
 }
 
 ///|
+test "tab-separated results preserve spaces and reject uneven rows" {
+  let query = _ => {
+    Ok({ columns: 2, rows: [[Text(" two words "), Integer(1L)]], })
+  }
+  let execute = _ => Err("unexpected statement")
+  assert_eq(
+    run(
+      "query TI\nSELECT ' two words ', 1\n----\n two words \t1\n",
+      execute~,
+      query~,
+      tab_separated=true,
+    ),
+    1,
+  )
+  let result = Ok(
+    run(
+      "query TI\nSELECT ' two words ', 1\n----\n two words \n1\textra\tvalue\n",
+      execute~,
+      query~,
+      tab_separated=true,
+    ),
+  ) catch {
+    error => Err(error)
+  }
+  guard result is Err(TestFailure(4, _)) else {
+    fail("expected the first incomplete row to be rejected")
+  }
+}
+
+///|
 test "unsupported directives fail before invoking an adapter" {
   let statements = []
   let result = Ok(

@@ -12,10 +12,13 @@ moon run cmd/moonslt --target native -- examples/basic.slt
 
 The example runs five records and checks that SQL `NULL` and an empty string produce distinct results. Changing the expected count on the last line to `2` makes the command report the file, the query line and the unequal values. Exit status `0` indicates success, `1` indicates an invalid test or failed expectation, and `2` indicates a command or input error.
 
+The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLite and DuckDB. [Cross-engine example](examples/moondb/README.md)
+
 ## Supported records
 
 - `statement ok` and `statement error`.
 - `query` with integer (`I`) and text (`T`) column types. A row's values occupy consecutive lines after `----`.
+- Library callers may set `tab_separated=true` to read one expected row per line with tab-separated columns.
 - `nosort`, `rowsort` and `valuesort`. Write expected values in their final comparison order.
 - `NULL` and `(empty)` represent SQL NULL and an empty text value.
 

@@ -73,7 +73,10 @@ fn parse_header(
 }
 
 ///|
-fn parse(source : String) -> Array[Record] raise TestFailure {
+fn parse(
+  source : String,
+  tab_separated : Bool,
+) -> Array[Record] raise TestFailure {
   let lines = source[:]
     .split("\n")
     .map(line => line.trim_end(chars="\r"))
@@ -113,7 +116,20 @@ fn parse(source : String) -> Array[Record] raise TestFailure {
           .all(ch => (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f')) {
           raise TestFailure(i + 1, "hashed results are unsupported")
         }
-        expected.push(value.to_owned())
+        if tab_separated {
+          let fields = value.split("\t").collect()
+          guard fields.length() == columns.length() else {
+            raise TestFailure(
+              i + 1,
+              "expected \{columns.length()} tab-separated values",
+            )
+          }
+          for field in fields {
+            expected.push(field.to_owned())
+          }
+        } else {
+          expected.push(value.to_owned())
+        }
         i += 1
       }
       guard expected.length() % columns.length() == 0 else {
@@ -224,8 +240,9 @@ pub fn run(
   source : String,
   execute~ : (String) -> Result[Unit, String],
   query~ : (String) -> Result[QueryResult, String],
+  tab_separated~ : Bool = false,
 ) -> Int32 raise TestFailure {
-  let records = parse(source)
+  let records = parse(source, tab_separated)
   for record in records {
     match record.kind {
       Statement(ok) =>

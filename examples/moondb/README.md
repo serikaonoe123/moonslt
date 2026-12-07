@@ -1,0 +1,20 @@
+# Run an upstream SQL fixture on SQLite and DuckDB
+
+This example connects MoonSLT to MoonDB's existing `Driver` interface once. MoonDB supplies the SQLite and DuckDB drivers. The pinned DuckDB fixture covers table creation, insertion and a two-column `UNION ALL` query with aliases. Both drivers ran the original fixture on Windows. [MoonDB](https://github.com/moonbitstack/moondb) · [Upstream fixture](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/setops/test_union_subquery.test) · [Upstream MIT license](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/LICENSE)
+
+Run these commands from the repository root in PowerShell with MoonBit `1.0.0-rc1+3c0520448` and a C compiler. Set `MOONDUCKDB_LIBRARY` to the path of the official DuckDB v1.5.4 `duckdb.dll` from the x64 Windows archive. [DuckDB v1.5.4 binaries](https://github.com/duckdb/duckdb/releases/tag/v1.5.4)
+
+```powershell
+curl.exe --fail --location --output upstream-union-subquery.test https://raw.githubusercontent.com/duckdb/duckdb/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/setops/test_union_subquery.test
+Get-FileHash -Algorithm SHA256 -LiteralPath upstream-union-subquery.test
+$fixture = (Resolve-Path -LiteralPath upstream-union-subquery.test).Path
+moon update
+moon -C examples/moondb run . --target native -- sqlite $fixture
+moon -C examples/moondb run . --target native -- duckdb $fixture
+```
+
+The SHA-256 is `b0fb534e15034e89eadf47077bc79f3490ff6940ef694753e6b8cff34ebbd3e8`. Each command should report three passing records. For a negative control, copy the fixture and change the second column of the last expected row from `2` to `3`. Use the copy as the input. Each command exits with status `1` and points to the SQL record and differing value.
+
+MoonDB's CI already builds its native SQLite driver and fetches the DuckDB shared library for the native DuckDB job. A trial integration can run this fixture alongside its existing driver contract tests. [MoonDB CI](https://github.com/moonbitstack/moondb/blob/master/.github/workflows/ci.yml)
+
+This example exercises nonempty integer and text results. MoonDB's `Driver.query` returns its column names on each row. An empty result therefore has no column metadata, so this adapter reports an explicit error if it encounters one. The main repository's SQLite CLI reads column metadata from the prepared statement and supports empty results.
