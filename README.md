@@ -19,7 +19,7 @@ The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLit
 - `statement ok` and `statement error`.
 - `query` with integer (`I`), text (`T`) and real (`R`) column types. A row's values occupy consecutive lines after `----`.
 - A `T` column can render an integer result as decimal text, as in the original SQLite suite.
-- An `R` column renders numbers with three decimal places. Exact halfway values round away from zero, following the SQLite reference. [Real-value example](examples/real.slt) · [Fixed-point formatting dependency](https://mooncakes.io/docs/justjavac/ryu)
+- An `R` column converts integers to binary64 and renders numbers with three decimal places. Exact halfway values round away from zero. At magnitudes of `1e13` and above, MoonSLT uses SQLite 3.49.1's 16-significant-digit rounding and preserves the full fixed-point output. [Real-value example](examples/real.slt) · [SQLite printf](https://www.sqlite.org/printf.html)
 - Library callers may set `tab_separated=true` to read one expected row per line with tab-separated columns.
 - `nosort`, `rowsort` and `valuesort`. Write expected values in their final comparison order.
 - `NULL` and `(empty)` represent SQL NULL and an empty text value.

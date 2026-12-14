@@ -241,7 +241,7 @@ fn render(cell : Cell, column : Char, line : Int32) -> String raise TestFailure 
   match (cell, column) {
     (Null, _) => "NULL"
     (Integer(value), 'I' | 'T') => value.to_string()
-    (Integer(value), 'R') => value.to_string() + ".000"
+    (Integer(value), 'R') => format_real(value.to_double(), line)
     (Real(value), 'R') => format_real(value, line)
     (Text(""), 'T') => "(empty)"
     (Text(value), 'T') => value
@@ -259,6 +259,9 @@ fn format_real(value : Double, line : Int32) -> String raise TestFailure {
   }
   if value == 0.0 {
     return "0.000"
+  }
+  if value.abs() >= 1.0e13 {
+    return format_large_real(value)
   }
   // At three places, the only exact binary64 halfway points are odd
   // multiples of 1/16. The SQLite reference rounds them away from zero.

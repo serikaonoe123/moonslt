@@ -180,6 +180,25 @@ test "R uses three decimal places and SQLite halfway rounding" {
 }
 
 ///|
+test "R matches SQLite for large numbers" {
+  let cases : Array[(Cell, String)] = [
+    (Real(9_999_999_999_999.998), "9999999999999.998"),
+    (Real(12_345_678_901_234.625), "12345678901234.630"),
+    (Real(-1_234_567_890_123_456.75), "-1234567890123457.000"),
+    (Real(2.7437704211054805e19), "27437704211054810000.000"),
+    (Integer(9223372036854775807L), "9223372036854776000.000"),
+    (
+      Real(0x7fefffffffffffffUL.reinterpret_as_double()),
+      "1797693134862316" + "0".repeat(293) + ".000",
+    ),
+  ]
+  for case in cases {
+    let (value, expected) = case
+    assert_eq(render(value, 'R', 1), expected)
+  }
+}
+
+///|
 test "T accepts integer values rendered as decimal text" {
   let result = run(
     "query T\nSELECT 42\n----\n42\n",
