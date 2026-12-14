@@ -123,6 +123,7 @@ fn parse(
       .replace_all(old="\t", new=" ")
       .split(" ")
       .filter(token => !token.is_empty())
+      .take_while(token => !token.has_prefix("#"))
       .collect()
     if tokens is ["skipif" | "onlyif" as modifier, target] {
       guard engine is Some(name) && !name.is_empty() else {

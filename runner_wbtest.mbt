@@ -130,13 +130,13 @@ test "hash count and an explicit zero threshold are checked" {
 ///|
 test "conditions stack and halt stops reading subsequent records" {
   let source =
-    #|onlyif mssql
-    #|halt
+    #|onlyif mssql # A conditional halt may be skipped.
+    #|halt # Stop only on SQL Server.
     #|
     #|onlyif SQLite
-    #|skipif postgres
+    #|skipif postgres # PostgreSQL uses different syntax.
     #|statement ok
-    #|run this
+    #|run this # with literal SQL text
     #|
     #|onlyif duckdb
     #|statement ok
@@ -157,7 +157,24 @@ test "conditions stack and halt stops reading subsequent records" {
     query=_ => Err("unexpected query"),
   )
   assert_eq(result, 1)
-  assert_eq(calls, ["run this"])
+  assert_eq(calls, ["run this # with literal SQL text"])
+}
+
+///|
+test "header comments leave SQL and expected result text intact" {
+  let source = "hash-threshold 0 # inline values\n\nonlyif sqlite\t# comment\nquery T nosort label # labeled value\nSELECT '# text'\n----\n# text\n"
+  let count = run(
+    source,
+    engine="sqlite",
+    execute=_ => Err("unexpected statement"),
+    query=sql => {
+      guard sql == "SELECT '# text'" else {
+        return Err("unexpected SQL: \{sql}")
+      }
+      Ok({ columns: 1, rows: [[Text("# text")]], })
+    },
+  )
+  assert_eq(count, 1)
 }
 
 ///|
