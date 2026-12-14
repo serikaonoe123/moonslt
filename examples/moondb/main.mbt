@@ -13,11 +13,16 @@ fn convert(value : @db.Value) -> @slt.Cell raise {
 }
 
 ///|
-fn run_database(db : &@db.Driver, source : String) -> Int32 raise {
+fn run_database(
+  db : &@db.Driver,
+  engine : String,
+  source : String,
+) -> Int32 raise {
   defer db.close()
   @slt.run(
     source,
     tab_separated=true,
+    engine~,
     execute=sql => {
       try {
         db.execute(sql, []) |> ignore
@@ -61,9 +66,9 @@ async fn main {
     let source = @fs.read_file(path).text()
     match engine {
       "sqlite" =>
-        run_database(@moonsqlite.SqliteDriver::open(":memory:"), source)
+        run_database(@moonsqlite.SqliteDriver::open(":memory:"), engine, source)
       "duckdb" =>
-        run_database(@moonduckdb.DuckdbDriver::open(":memory:"), source)
+        run_database(@moonduckdb.DuckdbDriver::open(":memory:"), engine, source)
       _ => fail("unknown database: \{engine}")
     }
   } catch {

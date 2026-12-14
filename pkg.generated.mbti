@@ -2,7 +2,7 @@
 package "serikaonoe123/moonslt"
 
 // Values
-pub fn run(String, execute~ : (String) -> Result[Unit, String], query~ : (String) -> Result[QueryResult, String], tab_separated? : Bool) -> Int32 raise TestFailure
+pub fn run(String, execute~ : (String) -> Result[Unit, String], query~ : (String) -> Result[QueryResult, String], tab_separated? : Bool, engine? : String) -> Int32 raise TestFailure
 
 // Errors
 pub suberror TestFailure {

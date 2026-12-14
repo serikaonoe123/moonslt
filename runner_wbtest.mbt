@@ -128,11 +128,100 @@ test "hash count and an explicit zero threshold are checked" {
 }
 
 ///|
+test "conditions stack and halt stops reading subsequent records" {
+  let source =
+    #|onlyif mssql
+    #|halt
+    #|
+    #|onlyif SQLite
+    #|skipif postgres
+    #|statement ok
+    #|run this
+    #|
+    #|onlyif duckdb
+    #|statement ok
+    #|skip this
+    #|
+    #|onlyif sqlite
+    #|halt
+    #|
+    #|this is outside the active test
+  let calls = []
+  let result = run(
+    source,
+    engine="sqlite",
+    execute=sql => {
+      calls.push(sql)
+      Ok(())
+    },
+    query=_ => Err("unexpected query"),
+  )
+  assert_eq(result, 1)
+  assert_eq(calls, ["run this"])
+}
+
+///|
+test "T accepts integer values rendered as decimal text" {
+  let result = run(
+    "query T\nSELECT 42\n----\n42\n",
+    execute=_ => Err("unexpected statement"),
+    query=_ => Ok({ columns: 1, rows: [[Integer(42L)]], }),
+  )
+  assert_eq(result, 1)
+}
+
+///|
+test "condition cannot apply across record boundaries" {
+  let attempt = Ok(
+    run(
+      "skipif sqlite\n\nstatement ok\nSELECT 1\n",
+      engine="sqlite",
+      execute=_ => Ok(()),
+      query=_ => Err("unexpected query"),
+    ),
+  ) catch {
+    error => Err(error)
+  }
+  guard attempt is Err(TestFailure(1, _)) else {
+    fail("expected a dangling condition diagnostic")
+  }
+}
+
+///|
+test "query labels compare executed and skipped expectations" {
+  let source =
+    #|onlyif duckdb
+    #|query I nosort expected
+    #|SELECT 1
+    #|----
+    #|1
+    #|
+    #|query I nosort expected
+    #|SELECT 2
+    #|----
+    #|2
+  let calls = []
+  let attempt = Ok(
+    run(source, engine="sqlite", execute=_ => Err("unexpected statement"), query=sql => {
+      calls.push(sql)
+      Ok({ columns: 1, rows: [[Integer(2L)]], })
+    }),
+  ) catch {
+    error => Err(error)
+  }
+  guard attempt is Err(TestFailure(7, message)) else {
+    fail("expected label mismatch independently of each query's own values")
+  }
+  assert_true(message.contains("disagrees with line 2"))
+  assert_eq(calls, ["SELECT 2"])
+}
+
+///|
 test "unsupported directives fail before invoking an adapter" {
   let statements = []
   let result = Ok(
     run(
-      "statement ok\nCREATE TABLE item(id INT)\n\nonlyif sqlite\n",
+      "statement ok\nCREATE TABLE item(id INT)\n\nrequire unsupported-extension\n",
       execute=sql => {
         statements.push(sql)
         Ok(())

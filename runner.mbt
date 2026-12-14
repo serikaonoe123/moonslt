@@ -26,8 +26,9 @@ priv enum SortMode {
 ///|
 priv enum RecordKind {
   Statement(Bool)
-  Query(Array[Char], SortMode)
+  Query(Array[Char], SortMode, String?)
   HashThreshold(Int32)
+  Halt
 }
 
 ///|
@@ -43,6 +44,7 @@ priv struct Record {
   sql : String
   expected : Expected
   hash_threshold : Int32?
+  skipped : Bool
 }
 
 ///|
@@ -57,23 +59,22 @@ fn count_token(token : StringView, line : Int32) -> Int32 raise TestFailure {
 
 ///|
 fn parse_header(
+  tokens : Array[StringView],
   header : StringView,
   line : Int32,
+  skipped : Bool,
 ) -> RecordKind raise TestFailure {
-  let tokens = header
-    .replace_all(old="\t", new=" ")
-    .split(" ")
-    .filter(token => !token.is_empty())
-    .collect()
   match tokens {
     ["statement", "ok"] => Statement(true)
     ["statement", "error"] => Statement(false)
     ["hash-threshold", threshold] => HashThreshold(count_token(threshold, line))
-    ["query", types, ..] if tokens.length() <= 3 => {
+    ["halt"] => Halt
+    ["query", types, ..] if tokens.length() <= 4 => {
       let columns = []
       for ch in types {
         match ch {
           'I' | 'T' => columns.push(ch)
+          _ if skipped => columns.push(ch)
           _ => raise TestFailure(line, "unsupported query type: \{ch}")
         }
       }
@@ -81,10 +82,11 @@ fn parse_header(
         None | Some("nosort") => NoSort
         Some("rowsort") => RowSort
         Some("valuesort") => ValueSort
+        Some(_) if skipped => NoSort
         Some(other) =>
           raise TestFailure(line, "unsupported sort mode: \{other}")
       }
-      Query(columns, order)
+      Query(columns, order, tokens.get(3).map(label => label.to_owned()))
     }
     _ =>
       raise TestFailure(line, "unsupported or malformed directive: \{header}")
@@ -95,6 +97,7 @@ fn parse_header(
 fn parse(
   source : String,
   tab_separated : Bool,
+  engine : String?,
 ) -> Array[Record] raise TestFailure {
   let lines = source[:]
     .split("\n")
@@ -103,17 +106,53 @@ fn parse(
   let records = []
   let mut i = 0
   let mut hash_threshold = None
+  let mut condition_line = None
+  let mut skipped = false
+  let mut halted = false
   while i < lines.length() {
     let header = lines[i].trim()
     i += 1
     if header.is_empty() || header.has_prefix("#") {
+      if condition_line is Some(line) {
+        raise TestFailure(line, "condition must immediately precede a record")
+      }
       continue
     }
-    let line = i
-    let kind = parse_header(header, line)
-    if kind is HashThreshold(threshold) {
-      hash_threshold = Some(threshold)
+    let tokens = header
+      .replace_all(old="\t", new=" ")
+      .split(" ")
+      .filter(token => !token.is_empty())
+      .collect()
+    if tokens is ["skipif" | "onlyif" as modifier, target] {
+      guard engine is Some(name) && !name.is_empty() else {
+        raise TestFailure(i, "conditional record requires an engine name")
+      }
+      let matches = target.compare_ignore_ascii_case(name[:]) == 0
+      skipped = skipped ||
+        (if modifier == "skipif" { matches } else { !matches })
+      condition_line = Some(i)
       continue
+    }
+    condition_line = None
+    let line = i
+    let kind = parse_header(tokens, header, line, skipped)
+    let skip_record = skipped
+    skipped = false
+    match kind {
+      HashThreshold(threshold) => {
+        if !skip_record {
+          hash_threshold = Some(threshold)
+        }
+        continue
+      }
+      Halt => {
+        if !skip_record {
+          halted = true
+          break
+        }
+        continue
+      }
+      _ => ()
     }
     let sql = []
     while i < lines.length() &&
@@ -124,7 +163,7 @@ fn parse(
     }
     guard !sql.is_empty() else { raise TestFailure(line, "missing SQL") }
     let mut expected = Values([])
-    if kind is Query(columns, _) {
+    if kind is Query(columns, _, _) {
       guard i < lines.length() && lines[i].trim() == "----" else {
         raise TestFailure(line, "missing query result separator")
       }
@@ -178,9 +217,19 @@ fn parse(
         expected = Values(values)
       }
     }
-    records.push({ kind, line, sql: sql.join("\n"), expected, hash_threshold, })
+    records.push({
+      kind,
+      line,
+      sql: sql.join("\n"),
+      expected,
+      hash_threshold,
+      skipped: skip_record,
+    })
   }
-  if records.is_empty() {
+  if condition_line is Some(line) {
+    raise TestFailure(line, "condition must immediately precede a record")
+  }
+  if records.is_empty() && !halted {
     raise TestFailure(1, "no test records")
   }
   records
@@ -190,7 +239,7 @@ fn parse(
 fn render(cell : Cell, column : Char, line : Int32) -> String raise TestFailure {
   match (cell, column) {
     (Null, _) => "NULL"
-    (Integer(value), 'I') => value.to_string()
+    (Integer(value), 'I' | 'T') => value.to_string()
     (Text(""), 'T') => "(empty)"
     (Text(value), 'T') => value
     _ => raise TestFailure(line, "query value has an unexpected type")
@@ -225,6 +274,8 @@ fn compare_query(
   record : Record,
   types : Array[Char],
   order : SortMode,
+  label : String?,
+  labels : Map[String, (Int32, String)],
   result : QueryResult,
 ) -> Unit raise TestFailure {
   let n = types.length()
@@ -257,6 +308,10 @@ fn compare_query(
   if order is ValueSort {
     actual.sort_by(compare_values)
   }
+  let digest = match (label, record.expected) {
+    (None, Values(_)) => ""
+    _ => hash_values(actual)
+  }
   if record.hash_threshold is Some(threshold) {
     let hash_required = threshold > 0 && actual.length() > threshold
     if hash_required != (record.expected is Hashed(_, _)) {
@@ -275,20 +330,13 @@ fn compare_query(
           "expected \{expected_count} hashed values, got \{actual.length()}\nSQL: \{record.sql}",
         )
       }
-      let digest = @md5.Digest::new()
-      for value in actual {
-        for byte in @utf8.encode(value) {
-          digest.write(byte)
-        }
-        digest.write(b'\n')
-      }
-      let observed = digest.check_sum()
-      if observed != expected_hash {
+      if digest != expected_hash {
         raise TestFailure(
           record.line,
-          "result hash: expected \{expected_hash}, got \{observed} (\{expected_count} values)\nSQL: \{record.sql}",
+          "result hash: expected \{expected_hash}, got \{digest} (\{expected_count} values)\nSQL: \{record.sql}",
         )
       }
+      check_label(labels, label, record.line, digest)
       return
     }
   }
@@ -308,21 +356,69 @@ fn compare_query(
       )
     }
   }
+  check_label(labels, label, record.line, digest)
+}
+
+///|
+fn hash_values(values : Array[String]) -> String {
+  let digest = @md5.Digest::new()
+  for value in values {
+    for byte in @utf8.encode(value) {
+      digest.write(byte)
+    }
+    digest.write(b'\n')
+  }
+  digest.check_sum()
+}
+
+///|
+fn check_label(
+  labels : Map[String, (Int32, String)],
+  label : String?,
+  line : Int32,
+  digest : String,
+) -> Unit raise TestFailure {
+  guard label is Some(name) else { return }
+  match labels.get(name) {
+    Some((earlier, previous)) if previous != digest =>
+      raise TestFailure(
+        line,
+        "query label \{name.escape(quote=true)} disagrees with line \{earlier}",
+      )
+    Some(_) => ()
+    None => labels[name] = (line, digest)
+  }
 }
 
 ///|
 /// Run a file's records in order using a single caller-provided database session.
 /// Expected values follow the specified sort order in the file.
+/// An engine name is required when the file uses skipif or onlyif.
+/// Returns the number of executed SQL records.
 pub fn run(
   source : String,
   execute~ : (String) -> Result[Unit, String],
   query~ : (String) -> Result[QueryResult, String],
   tab_separated~ : Bool = false,
+  engine? : String,
 ) -> Int32 raise TestFailure {
-  let records = parse(source, tab_separated)
+  let records = parse(source, tab_separated, engine)
+  let labels = Map([])
+  let mut executed = 0
   for record in records {
+    if record.skipped {
+      if record.kind is Query(_, _, Some(_) as label) {
+        match record.expected {
+          Hashed(_, digest) => check_label(labels, label, record.line, digest)
+          Values(values) if !values.is_empty() =>
+            check_label(labels, label, record.line, hash_values(values))
+          Values(_) => ()
+        }
+      }
+      continue
+    }
     match record.kind {
-      HashThreshold(_) => ()
+      HashThreshold(_) | Halt => ()
       Statement(ok) =>
         match execute(record.sql) {
           Ok(_) if !ok =>
@@ -337,9 +433,10 @@ pub fn run(
             )
           _ => ()
         }
-      Query(columns, order) =>
+      Query(columns, order, label) =>
         match query(record.sql) {
-          Ok(result) => compare_query(record, columns, order, result)
+          Ok(result) =>
+            compare_query(record, columns, order, label, labels, result)
           Err(error) =>
             raise TestFailure(
               record.line,
@@ -347,6 +444,7 @@ pub fn run(
             )
         }
     }
+    executed += 1
   }
-  records.length()
+  executed
 }

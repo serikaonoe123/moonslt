@@ -18,12 +18,15 @@ The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLit
 
 - `statement ok` and `statement error`.
 - `query` with integer (`I`) and text (`T`) column types. A row's values occupy consecutive lines after `----`.
+- A `T` column can render an integer result as decimal text, as in the original SQLite suite.
 - Library callers may set `tab_separated=true` to read one expected row per line with tab-separated columns.
 - `nosort`, `rowsort` and `valuesort`. Write expected values in their final comparison order.
 - `NULL` and `(empty)` represent SQL NULL and an empty text value.
 - A result block can contain `N values hashing to <md5>`. MoonSLT counts the rendered values and hashes the sorted result with one UTF-8 line per value. An explicit `hash-threshold N` applies to subsequent queries and selects the hash format when the value count exceeds `N`. A threshold of zero selects inline results. Files without a threshold use the format declared in each result block.
 
-Each record is separated by a blank line. The current implementation reports conditional records and labeled queries as unsupported. [SQLLogicTest format overview](https://duckdb.org/dev/sqllogictest/intro) · [SQLite adapter dependency](https://mooncakes.io/docs/moonbit-community/sqlite3)
+Each record is separated by a blank line. Put `skipif <engine>` or `onlyif <engine>` immediately before the record. Multiple conditions must all allow the record to run. Engine names are case-insensitive. The SQLite CLI supplies `sqlite`. Library callers supply the optional `engine` argument for files with conditions.
+
+Append a label after a query's sort mode to require matching result digests within the file. A skipped labeled query can establish the digest from its declared expectation. An active `halt` ends the file. The CLI count covers executed statements and queries. [Original SQLLogicTest implementation](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/src/sqllogictest.c) · [SQLite adapter dependency](https://mooncakes.io/docs/moonbit-community/sqlite3)
 
 ## Run the unit tests
 
@@ -45,3 +48,5 @@ moon run cmd/moonslt --target native -- _build/original-select1.test
 ```
 
 The fixture SHA-256 is `e93b83d64d06f78aee0e690455b6c604e86ad9a339f77d927a782cefb6b0e1d5`.
+
+The same SQLite command passed 10,706 records across `select1.test` through `select5.test`, including 3,320 labeled queries in `select3.test`. It also passed the `REPLACE` and `DROP VIEW` evidence files, which cover conditional `halt` and shared labels in small files. [SELECT fixtures](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test) · [Evidence fixtures](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence)

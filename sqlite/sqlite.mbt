@@ -49,6 +49,7 @@ pub fn run(source : String) -> Int32 raise {
   defer db.close()
   @slt.run(
     source,
+    engine="sqlite",
     execute=sql => {
       Ok(execute(db, sql)) catch {
         error => Err(error.to_string())
