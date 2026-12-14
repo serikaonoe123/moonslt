@@ -1,0 +1,17 @@
+# Fixed-point output, an exact halfway case in both directions, and NULL.
+query R nosort
+WITH sample(position, value) AS (
+  VALUES
+    (1, CAST(0.0625 AS DOUBLE)),
+    (2, CAST(-0.0625 AS DOUBLE)),
+    (3, CAST(1.9996 AS DOUBLE)),
+    (4, CAST(-0.0001 AS DOUBLE)),
+    (5, NULL)
+)
+SELECT value FROM sample ORDER BY position
+----
+0.063
+-0.063
+2.000
+-0.000
+NULL

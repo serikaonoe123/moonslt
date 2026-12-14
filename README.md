@@ -17,8 +17,9 @@ The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLit
 ## Supported records
 
 - `statement ok` and `statement error`.
-- `query` with integer (`I`) and text (`T`) column types. A row's values occupy consecutive lines after `----`.
+- `query` with integer (`I`), text (`T`) and real (`R`) column types. A row's values occupy consecutive lines after `----`.
 - A `T` column can render an integer result as decimal text, as in the original SQLite suite.
+- An `R` column renders numbers with three decimal places. Exact halfway values round away from zero, following the SQLite reference. [Real-value example](examples/real.slt) · [Fixed-point formatting dependency](https://mooncakes.io/docs/justjavac/ryu)
 - Library callers may set `tab_separated=true` to read one expected row per line with tab-separated columns.
 - `nosort`, `rowsort` and `valuesort`. Write expected values in their final comparison order.
 - `NULL` and `(empty)` represent SQL NULL and an empty text value.
@@ -50,3 +51,5 @@ moon run cmd/moonslt --target native -- _build/original-select1.test
 The fixture SHA-256 is `e93b83d64d06f78aee0e690455b6c604e86ad9a339f77d927a782cefb6b0e1d5`.
 
 The same SQLite command passed 10,706 records across `select1.test` through `select5.test`, including 3,320 labeled queries in `select3.test`. It also passed the `REPLACE` and `DROP VIEW` evidence files, which cover conditional `halt` and shared labels in small files. [SELECT fixtures](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test) · [Evidence fixtures](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence)
+
+The real-value validation also ran six unchanged `R` queries and eight setup statements extracted from the aggregation evidence file before its overflow section. The excerpt preserves the SQL and expected output of the selected records. [Aggregation evidence](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence/slt_lang_aggfunc.test)

@@ -10,6 +10,7 @@ preferred_target = "native"
 
 import {
   "gmlewis/md5@0.20.3",
+  "justjavac/ryu@0.1.1",
   "moonbit-community/sqlite3@0.2.5",
   "moonbitlang/async@0.22.11",
 }

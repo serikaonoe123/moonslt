@@ -2,6 +2,7 @@
 pub(all) enum Cell {
   Null
   Integer(Int64)
+  Real(Double)
   Text(String)
 }
 
@@ -73,7 +74,7 @@ fn parse_header(
       let columns = []
       for ch in types {
         match ch {
-          'I' | 'T' => columns.push(ch)
+          'I' | 'T' | 'R' => columns.push(ch)
           _ if skipped => columns.push(ch)
           _ => raise TestFailure(line, "unsupported query type: \{ch}")
         }
@@ -240,9 +241,39 @@ fn render(cell : Cell, column : Char, line : Int32) -> String raise TestFailure 
   match (cell, column) {
     (Null, _) => "NULL"
     (Integer(value), 'I' | 'T') => value.to_string()
+    (Integer(value), 'R') => value.to_string() + ".000"
+    (Real(value), 'R') => format_real(value, line)
     (Text(""), 'T') => "(empty)"
     (Text(value), 'T') => value
     _ => raise TestFailure(line, "query value has an unexpected type")
+  }
+}
+
+///|
+fn format_real(value : Double, line : Int32) -> String raise TestFailure {
+  if value.is_nan() {
+    raise TestFailure(line, "cannot compare a NaN as an R result")
+  }
+  if value.is_inf() {
+    return if value < 0.0 { "-Inf" } else { "Inf" }
+  }
+  if value == 0.0 {
+    return "0.000"
+  }
+  // At three places, the only exact binary64 halfway points are odd
+  // multiples of 1/16. The SQLite reference rounds them away from zero.
+  let sixteenths = value.abs() * 16.0
+  if sixteenths < 9007199254740992.0 && sixteenths == sixteenths.floor() {
+    let numerator = sixteenths.to_int64()
+    if numerator % 2L == 1L {
+      let rounded = (numerator * 125L + 1L) / 2L
+      let fraction = (rounded % 1000L).to_string().pad_start(3, '0')
+      let sign = if value < 0.0 { "-" } else { "" }
+      return "\{sign}\{rounded / 1000L}.\{fraction}"
+    }
+  }
+  @ryu.d2fixed(value, precision=3) catch {
+    _ => raise TestFailure(line, "could not format R result")
   }
 }
 

@@ -161,6 +161,25 @@ test "conditions stack and halt stops reading subsequent records" {
 }
 
 ///|
+test "R uses three decimal places and SQLite halfway rounding" {
+  let source = "query R\nSELECT real_values\n----\n0.063\n-0.063\n1.234\n2.000\n-0.000\n0.000\n42.000\nNULL\n"
+  let actual = [
+    [Real(0.0625)],
+    [Real(-0.0625)],
+    [Real(1.2345)],
+    [Real(1.9996)],
+    [Real(-0.0001)],
+    [Real(-0.0)],
+    [Integer(42L)],
+    [Null],
+  ]
+  let count = run(source, execute=_ => Err("unexpected statement"), query=_ => {
+    Ok({ columns: 1, rows: actual, })
+  })
+  assert_eq(count, 1)
+}
+
+///|
 test "T accepts integer values rendered as decimal text" {
   let result = run(
     "query T\nSELECT 42\n----\n42\n",

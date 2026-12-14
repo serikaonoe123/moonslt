@@ -1,5 +1,8 @@
 import {
   "gmlewis/md5",
+  "justjavac/ryu",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/string",
 }
+
+supported_targets = "native + wasm + wasm-gc + js"

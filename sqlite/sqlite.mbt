@@ -34,8 +34,8 @@ fn query(db : @sqlite3.Connection, source : String) -> @slt.QueryResult raise {
         Null => row.push(Null)
         Integer(value) => row.push(Integer(value))
         Text(value) => row.push(Text(value))
-        Real(_) | Blob(_) =>
-          fail("SQLite query returned an unsupported value type")
+        Real(value) => row.push(Real(value))
+        Blob(_) => fail("SQLite query returned an unsupported value type")
       }
     }
     rows.push(row)

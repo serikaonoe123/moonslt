@@ -13,6 +13,7 @@ pub suberror TestFailure {
 pub(all) enum Cell {
   Null
   Integer(Int64)
+  Real(Double)
   Text(String)
 }
 

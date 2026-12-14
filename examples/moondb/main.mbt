@@ -7,6 +7,7 @@ fn convert(value : @db.Value) -> @slt.Cell raise {
     Null => Null
     Int(value) => Integer(value.to_int64())
     Int64(value) => Integer(value)
+    Double(value) => Real(value)
     Text(value) => Text(value)
     other => fail("unsupported query result type: \{other.kind()}")
   }
