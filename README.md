@@ -18,6 +18,7 @@ The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLit
 
 - `statement ok` and `statement error`.
 - `query` with integer (`I`), text (`T`) and real (`R`) column types. A row's values occupy consecutive lines after `----`.
+- An `I` column renders signed 64-bit integers. Real results such as `AVG()` truncate toward zero, and text results use the signed decimal prefix after leading ASCII whitespace. Text without a decimal prefix renders as `0`. Both conversions clamp to the signed 64-bit range. `NaN` raises a comparison error.
 - A `T` column can render an integer result as decimal text, as in the original SQLite suite.
 - An `R` column converts integers to binary64 and renders numbers with three decimal places. Exact halfway values round away from zero. At magnitudes of `1e13` and above, MoonSLT uses SQLite 3.49.1's 16-significant-digit rounding and preserves the full fixed-point output. [Real-value example](examples/real.slt) · [SQLite printf](https://www.sqlite.org/printf.html)
 - Library callers may set `tab_separated=true` to read one expected row per line with tab-separated columns.
@@ -56,4 +57,4 @@ The same SQLite command passed 10,706 records across `select1.test` through `sel
 
 The directive-comment regression passed 5,069 records from `in2.test`, `slt_good_4.test`, `slt_good_13.test`, and `slt_good_129.test` from the same revision. [Original corpus](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test)
 
-The real-value validation also ran six unchanged `R` queries and eight setup statements extracted from the aggregation evidence file before its overflow section. The excerpt preserves the SQL and expected output of the selected records. [Aggregation evidence](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence/slt_lang_aggfunc.test)
+All 73 executed records before the overflow section of the original aggregation evidence file pass. The original `SUM()` query on line 480 declares an empty result, and SQLite reports `integer overflow`. MoonSLT surfaces that database error. A local copy that declares the same SQL as `statement error` passes all 80 records. [Aggregation evidence](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence/slt_lang_aggfunc.test)

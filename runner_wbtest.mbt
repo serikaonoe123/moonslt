@@ -178,6 +178,71 @@ test "header comments leave SQL and expected result text intact" {
 }
 
 ///|
+test "I coerces real results towards zero and preserves 64-bit integers" {
+  let source =
+    #|query I
+    #|SELECT result
+    #|----
+    #|0
+    #|1
+    #|-1
+    #|9223372036854775807
+    #|-9223372036854775808
+    #|9007199254740993
+    #|NULL
+  let rows = [
+    [Real(0.5)],
+    [Real(1.75)],
+    [Real(-1.75)],
+    [Real(1.0e30)],
+    [Real(-1.0e30)],
+    [Integer(9007199254740993L)],
+    [Null],
+  ]
+  let count = run(source, execute=_ => Err("unexpected statement"), query=_ => {
+    Ok({ columns: 1, rows, })
+  })
+  assert_eq(count, 1)
+}
+
+///|
+test "I reports NaN at the query line" {
+  let outcome = Ok(
+    run(
+      "# comment\nquery I\nSELECT result\n----\n0\n",
+      execute=_ => Err("unexpected statement"),
+      query=_ => Ok({ columns: 1, rows: [[Real(0.0 / 0.0)]], }),
+    ),
+  ) catch {
+    error => Err(error)
+  }
+  guard outcome is Err(TestFailure(2, "cannot compare a NaN as an I result")) else {
+    fail("expected a NaN error at the query header")
+  }
+}
+
+///|
+test "I reads the signed decimal prefix of text results" {
+  let cases : Array[(String, String)] = [
+    (" \t\r\n\u000b\u000c+00081.25", "81"),
+    ("-123e4", "-123"),
+    ("0xff", "0"),
+    ("1_000", "1"),
+    ("true", "0"),
+    ("", "0"),
+    ("- 2", "0"),
+    ("9223372036854775806", "9223372036854775806"),
+    ("-9223372036854775808", "-9223372036854775808"),
+    ("9223372036854775808", "9223372036854775807"),
+    ("-9223372036854775809", "-9223372036854775808"),
+  ]
+  for entry in cases {
+    let (value, expected) = entry
+    assert_eq(render(Text(value), 'I', 1), expected)
+  }
+}
+
+///|
 test "R uses three decimal places and SQLite halfway rounding" {
   let source = "query R\nSELECT real_values\n----\n0.063\n-0.063\n1.234\n2.000\n-0.000\n0.000\n42.000\nNULL\n"
   let actual = [

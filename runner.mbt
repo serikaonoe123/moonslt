@@ -242,11 +242,42 @@ fn render(cell : Cell, column : Char, line : Int32) -> String raise TestFailure 
   match (cell, column) {
     (Null, _) => "NULL"
     (Integer(value), 'I' | 'T') => value.to_string()
+    (Real(value), 'I') => {
+      guard !value.is_nan() else {
+        raise TestFailure(line, "cannot compare a NaN as an I result")
+      }
+      value.to_int64().to_string()
+    }
+    (Text(value), 'I') => integer_from_text(value[:]).to_string()
     (Integer(value), 'R') => format_real(value.to_double(), line)
     (Real(value), 'R') => format_real(value, line)
     (Text(""), 'T') => "(empty)"
     (Text(value), 'T') => value
     _ => raise TestFailure(line, "query value has an unexpected type")
+  }
+}
+
+///|
+fn integer_from_text(value : StringView) -> Int64 {
+  // Like SQLite's integer accessor, read only the signed decimal prefix.
+  let value = value.trim_start(chars=" \t\n\r\u000b\u000c")
+  let sign_width = if value.has_prefix("+") || value.has_prefix("-") {
+    1
+  } else {
+    0
+  }
+  let digits = value[sign_width:]
+    .iter()
+    .take_while(ch => ch >= '0' && ch <= '9')
+    .count()
+  guard digits > 0 else { return 0L }
+  @string.parse_int64(value[:sign_width + digits], radix=10) catch {
+    _ =>
+      if value.has_prefix("-") {
+        -9223372036854775808L
+      } else {
+        9223372036854775807L
+      }
   }
 }
 

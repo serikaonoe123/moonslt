@@ -44,6 +44,14 @@ fn query(db : @sqlite3.Connection, source : String) -> @slt.QueryResult raise {
 }
 
 ///|
+fn describe_error(error : Error) -> String {
+  match error {
+    @sqlite3.SqliteError(msg~, ..) => msg
+    _ => error.to_string()
+  }
+}
+
+///|
 pub fn run(source : String) -> Int32 raise {
   let db = @sqlite3.Connection::open(":memory:")
   defer db.close()
@@ -52,9 +60,13 @@ pub fn run(source : String) -> Int32 raise {
     engine="sqlite",
     execute=sql => {
       Ok(execute(db, sql)) catch {
-        error => Err(error.to_string())
+        error => Err(describe_error(error))
       }
     },
-    query=sql => Ok(query(db, sql)) catch { error => Err(error.to_string()) },
+    query=sql => {
+      Ok(query(db, sql)) catch {
+        error => Err(describe_error(error))
+      }
+    },
   )
 }
