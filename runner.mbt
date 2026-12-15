@@ -460,6 +460,8 @@ fn check_label(
 /// Run a file's records in order using a single caller-provided database session.
 /// Expected values follow the specified sort order in the file.
 /// An engine name is required when the file uses skipif or onlyif.
+/// The optional empty-result callback replaces `query` only for inline empty expectations.
+/// It receives SQL, the one-based header line, and the expected column types.
 /// Returns the number of executed SQL records.
 pub fn run(
   source : String,
@@ -467,6 +469,10 @@ pub fn run(
   query~ : (String) -> Result[QueryResult, String],
   tab_separated~ : Bool = false,
   engine? : String,
+  query_expect_empty? : (String, Int32, ArrayView[Char]) -> Result[
+    QueryResult,
+    String,
+  ],
 ) -> Int32 raise TestFailure {
   let records = parse(source, tab_separated, engine)
   let labels = Map([])
@@ -499,8 +505,13 @@ pub fn run(
             )
           _ => ()
         }
-      Query(columns, order, label) =>
-        match query(record.sql) {
+      Query(columns, order, label) => {
+        let result = match (record.expected, query_expect_empty) {
+          (Values([]), Some(callback)) =>
+            callback(record.sql, record.line, columns[:])
+          _ => query(record.sql)
+        }
+        match result {
           Ok(result) =>
             compare_query(record, columns, order, label, labels, result)
           Err(error) =>
@@ -509,6 +520,7 @@ pub fn run(
               "query failed: \{error}\nSQL: \{record.sql}",
             )
         }
+      }
     }
     executed += 1
   }

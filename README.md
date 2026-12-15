@@ -57,4 +57,15 @@ The same SQLite command passed 10,706 records across `select1.test` through `sel
 
 The directive-comment regression passed 5,069 records from `in2.test`, `slt_good_4.test`, `slt_good_13.test`, and `slt_good_129.test` from the same revision. [Original corpus](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test)
 
-All 73 executed records before the overflow section of the original aggregation evidence file pass. The original `SUM()` query on line 480 declares an empty result, and SQLite reports `integer overflow`. MoonSLT surfaces that database error. A local copy that declares the same SQL as `statement error` passes all 80 records. [Aggregation evidence](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence/slt_lang_aggfunc.test)
+The original aggregation evidence file declares an empty result for an overflowing `SUM()` on line 480. The original SQLite runner stopped collecting rows when `sqlite3_step()` returned the error. MoonSLT reports `integer overflow` by default. [Aggregation evidence](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence/slt_lang_aggfunc.test) · [Original SQLite runner](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/src/slt_sqlite.c)
+
+To verify all 80 records in the unmodified fixture with its legacy expectation, select the affected `query R` header line explicitly.
+
+```powershell
+New-Item -ItemType Directory -Path _build -Force | Out-Null
+curl.exe --fail --location --output _build/original-slt_lang_aggfunc.test https://raw.githubusercontent.com/gregrahn/sqllogictest/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence/slt_lang_aggfunc.test
+Get-FileHash -Algorithm SHA256 -LiteralPath _build/original-slt_lang_aggfunc.test
+moon run cmd/moonslt --target native -- --legacy-sum-overflow-line 480 _build/original-slt_lang_aggfunc.test
+```
+
+The fixture SHA-256 is `2a9d602e33c76766cba21d2f9a0e6ffda286f76445950ab187b544276c37abc9`. The option applies only to an inline empty `R` result for `SELECT SUM(column) FROM table` using an ordinary table column, when SQLite reports `integer overflow` before returning any rows. Other query errors still fail the test.

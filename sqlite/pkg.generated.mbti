@@ -2,7 +2,7 @@
 package "serikaonoe123/moonslt/sqlite"
 
 // Values
-pub fn run(String) -> Int32 raise
+pub fn run(String, legacy_sum_overflow_line? : Int32) -> Int32 raise
 
 // Errors
 
