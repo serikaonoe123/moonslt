@@ -16,7 +16,7 @@ The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLit
 
 ## Supported records
 
-- `statement ok` and `statement error`.
+- `statement ok` and `statement error`. An optional `----` block under `statement error` checks that the database error contains the supplied literal text, including line breaks. An omitted or empty block accepts any SQL error. [DuckDB error verification](https://www.duckdb.org/docs/1.4/dev/sqllogictest/result_verification#error-verification)
 - `query` with integer (`I`), text (`T`) and real (`R`) column types. A row's values occupy consecutive lines after `----`.
 - An `I` column renders signed 64-bit integers. Real results such as `AVG()` truncate toward zero, and text results use the signed decimal prefix after leading ASCII whitespace. Text without a decimal prefix renders as `0`. Both conversions clamp to the signed 64-bit range. `NaN` raises a comparison error.
 - A `T` column can render an integer result as decimal text, as in the original SQLite suite.

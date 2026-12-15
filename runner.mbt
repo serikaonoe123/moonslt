@@ -26,7 +26,8 @@ priv enum SortMode {
 
 ///|
 priv enum RecordKind {
-  Statement(Bool)
+  StatementOk
+  StatementError(String?)
   Query(Array[Char], SortMode, String?)
   HashThreshold(Int32)
   Halt
@@ -66,8 +67,8 @@ fn parse_header(
   skipped : Bool,
 ) -> RecordKind raise TestFailure {
   match tokens {
-    ["statement", "ok"] => Statement(true)
-    ["statement", "error"] => Statement(false)
+    ["statement", "ok"] => StatementOk
+    ["statement", "error"] => StatementError(None)
     ["hash-threshold", threshold] => HashThreshold(count_token(threshold, line))
     ["halt"] => Halt
     ["query", types, ..] if tokens.length() <= 4 => {
@@ -137,7 +138,7 @@ fn parse(
     }
     condition_line = None
     let line = i
-    let kind = parse_header(tokens, header, line, skipped)
+    let mut kind = parse_header(tokens, header, line, skipped)
     let skip_record = skipped
     skipped = false
     match kind {
@@ -217,6 +218,27 @@ fn parse(
           raise TestFailure(line, "expected result does not match column count")
         }
         expected = Values(values)
+      }
+    } else if i < lines.length() && lines[i].trim() == "----" {
+      guard kind is StatementError(_) else {
+        raise TestFailure(i + 1, "only statement error can have an error block")
+      }
+      i += 1
+      let message_line = i + 1
+      let message = []
+      while i < lines.length() && !lines[i].is_empty() {
+        message.push(lines[i].to_owned())
+        i += 1
+      }
+      if !message.is_empty() {
+        let text = message.join("\n")
+        if !skip_record &&
+          (text.has_prefix("<REGEX>:") || text.has_prefix("<!REGEX>:")) {
+          raise TestFailure(
+            message_line, "regular expressions in error blocks are unsupported",
+          )
+        }
+        kind = StatementError(Some(text))
       }
     }
     records.push({
@@ -491,17 +513,24 @@ pub fn run(
     }
     match record.kind {
       HashThreshold(_) | Halt => ()
-      Statement(ok) =>
-        match execute(record.sql) {
-          Ok(_) if !ok =>
+      StatementOk | StatementError(_) =>
+        match (record.kind, execute(record.sql)) {
+          (StatementError(_), Ok(_)) =>
             raise TestFailure(
               record.line,
               "expected SQL error\nSQL: \{record.sql}",
             )
-          Err(error) if ok =>
+          (StatementOk, Err(error)) =>
             raise TestFailure(
               record.line,
               "unexpected SQL error: \{error}\nSQL: \{record.sql}",
+            )
+          (StatementError(Some(expected)), Err(actual)) if !actual.contains(
+              expected,
+            ) =>
+            raise TestFailure(
+              record.line,
+              "expected SQL error containing \{expected.escape(quote=true)}, got \{actual.escape(quote=true)}\nSQL: \{record.sql}",
             )
           _ => ()
         }

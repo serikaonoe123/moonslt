@@ -19,6 +19,20 @@ MoonDB's CI already builds its native SQLite driver and fetches the DuckDB share
 
 This example exercises nonempty integer and text results. MoonDB's `Driver.query` returns its column names on each row. An empty result therefore has no column metadata, so this adapter reports an explicit error if it encounters one. The main repository's SQLite CLI reads column metadata from the prepared statement and supports empty results.
 
+## Verify DuckDB error messages
+
+The original table-creation fixture uses `statement error` with both empty blocks and literal error messages. All four records pass on DuckDB v1.5.4. [Upstream fixture](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/catalog/test_incorrect_table_creation.test)
+
+```powershell
+New-Item -ItemType Directory -Path _build -Force | Out-Null
+curl.exe --fail --location --output _build/upstream-duckdb-incorrect-table-creation.test https://raw.githubusercontent.com/duckdb/duckdb/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/catalog/test_incorrect_table_creation.test
+Get-FileHash -Algorithm SHA256 -LiteralPath _build/upstream-duckdb-incorrect-table-creation.test
+$fixture = (Resolve-Path -LiteralPath _build/upstream-duckdb-incorrect-table-creation.test).Path
+moon -C examples/moondb run . --target native -- duckdb $fixture
+```
+
+The fixture SHA-256 is `a32cde6683a61d0e19cdc3605c1e15108000231907e3e6865716b53efa4e349d`.
+
 ## Empty-result compatibility experiment
 
 A local MoonDB patch adds `Driver.query_result`. The SQLite and DuckDB drivers preserve column names from the same execution that produces the rows. MoonSLT uses the length of that column list to check the query header.

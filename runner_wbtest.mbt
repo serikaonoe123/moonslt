@@ -20,6 +20,61 @@ test "expected SQL error and valuesort work with an independent adapter" {
 }
 
 ///|
+test "statement error checks a literal multiline message and continues" {
+  let source = "statement error\r\ninvalid sql\r\n----\r\n[a-z]\r\nnext line\r\n\r\nstatement ok\r\nSELECT 1\r\n"
+  let executed = []
+  let count = run(
+    source,
+    execute=sql => {
+      executed.push(sql)
+      if sql == "invalid sql" {
+        Err("Parser Error: [a-z]\nnext line: extra detail")
+      } else {
+        Ok(())
+      }
+    },
+    query=_ => Err("unexpected query"),
+  )
+  assert_eq(count, 2)
+  assert_eq(executed, ["invalid sql", "SELECT 1"])
+}
+
+///|
+test "statement error rejects a different error and a successful statement" {
+  let source = "# error expectation\nstatement error\nSELECT 1\n----\ninteger overflow\n"
+  let cases = [
+    (
+      Err("no such table: sample"),
+      "expected SQL error containing \"integer overflow\", got \"no such table: sample\"",
+    ),
+    (Ok(()), "expected SQL error"),
+  ]
+  for entry in cases {
+    let (outcome, diagnostic) = entry
+    let result = Ok(
+      run(source, execute=_ => outcome, query=_ => Err("unexpected query")),
+    ) catch {
+      error => Err(error)
+    }
+    guard result is Err(TestFailure(2, message)) else {
+      fail("expected a statement failure at line 2")
+    }
+    assert_true(message.has_prefix(diagnostic + "\n"))
+  }
+}
+
+///|
+test "an empty statement error block accepts any error" {
+  let source = "statement error\ninvalid sql\n----"
+  assert_eq(
+    run(source, execute=_ => Err("SQL error"), query=_ => {
+      Err("unexpected query")
+    }),
+    1,
+  )
+}
+
+///|
 test "a NULL and empty string mismatch points to the query" {
   let result = Ok(
     run(
