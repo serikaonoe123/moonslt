@@ -29,6 +29,8 @@ fn run_database(
         db.execute(sql, []) |> ignore
         Ok(())
       } catch {
+        @db.Server(detail) => Err(detail.message)
+        @db.QueryError(message) => Err(message)
         error => Err(error.to_string())
       }
     },

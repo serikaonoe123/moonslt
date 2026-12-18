@@ -27,10 +27,16 @@ priv enum SortMode {
 ///|
 priv enum RecordKind {
   StatementOk
-  StatementError(String?)
+  StatementError(ErrorExpectation?)
   Query(Array[Char], SortMode, String?)
   HashThreshold(Int32)
   Halt
+}
+
+///|
+priv enum ErrorExpectation {
+  Literal(String)
+  Pattern(String, @string.Regex, negated~ : Bool)
 }
 
 ///|
@@ -93,6 +99,27 @@ fn parse_header(
     _ =>
       raise TestFailure(line, "unsupported or malformed directive: \{header}")
   }
+}
+
+///|
+fn parse_error_expectation(
+  text : String,
+  line : Int32,
+) -> ErrorExpectation raise TestFailure {
+  let (pattern, negated) = match text[:].strip_prefix("<REGEX>:") {
+    Some(pattern) => (pattern, false)
+    None =>
+      match text[:].strip_prefix("<!REGEX>:") {
+        Some(pattern) => (pattern, true)
+        None => return Literal(text)
+      }
+  }
+  // Compose the anchors as separate expressions so invalid user patterns
+  // cannot change the grouping of the full-string match.
+  let regex = (@string.Regex("^") + @string.Regex(pattern) + @string.Regex("$")) catch {
+    _ => raise TestFailure(line, "invalid error regex: \{pattern}")
+  }
+  Pattern(pattern.to_owned(), regex, negated~)
 }
 
 ///|
@@ -230,15 +257,10 @@ fn parse(
         message.push(lines[i].to_owned())
         i += 1
       }
-      if !message.is_empty() {
-        let text = message.join("\n")
-        if !skip_record &&
-          (text.has_prefix("<REGEX>:") || text.has_prefix("<!REGEX>:")) {
-          raise TestFailure(
-            message_line, "regular expressions in error blocks are unsupported",
-          )
-        }
-        kind = StatementError(Some(text))
+      if !skip_record && !message.is_empty() {
+        kind = StatementError(
+          Some(parse_error_expectation(message.join("\n"), message_line)),
+        )
       }
     }
     records.push({
@@ -479,6 +501,34 @@ fn check_label(
 }
 
 ///|
+fn check_error(
+  record : Record,
+  expectation : ErrorExpectation,
+  actual : String,
+) -> Unit raise TestFailure {
+  let expected = match expectation {
+    Literal(text) => {
+      if actual.contains(text) {
+        return
+      }
+      "containing \{text.escape(quote=true)}"
+    }
+    Pattern(pattern, regex, negated~) => {
+      let matches = regex.execute(actual[:]) is Some(_)
+      if matches != negated {
+        return
+      }
+      let comparison = if negated { "not matching" } else { "matching" }
+      "\{comparison} regex \{pattern.escape(quote=true)}"
+    }
+  }
+  raise TestFailure(
+    record.line,
+    "expected SQL error \{expected}, got \{actual.escape(quote=true)}\nSQL: \{record.sql}",
+  )
+}
+
+///|
 /// Run a file's records in order using a single caller-provided database session.
 /// Expected values follow the specified sort order in the file.
 /// An engine name is required when the file uses skipif or onlyif.
@@ -525,13 +575,8 @@ pub fn run(
               record.line,
               "unexpected SQL error: \{error}\nSQL: \{record.sql}",
             )
-          (StatementError(Some(expected)), Err(actual)) if !actual.contains(
-              expected,
-            ) =>
-            raise TestFailure(
-              record.line,
-              "expected SQL error containing \{expected.escape(quote=true)}, got \{actual.escape(quote=true)}\nSQL: \{record.sql}",
-            )
+          (StatementError(Some(expected)), Err(actual)) =>
+            check_error(record, expected, actual)
           _ => ()
         }
       Query(columns, order, label) => {

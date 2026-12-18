@@ -64,6 +64,56 @@ test "statement error rejects a different error and a successful statement" {
 }
 
 ///|
+test "error regexes match the whole message across newlines" {
+  let cases = [
+    ("<REGEX>:Catalog|Catalog Error", "Catalog Error", true),
+    ("<REGEX>:Catalog.*missing", "Catalog Error\nmissing", true),
+    ("<REGEX>:missing", "Catalog Error\nmissing", false),
+    ("<!REGEX>:.*missing", "Catalog Error\nmissing", false),
+    ("<!REGEX>:.*missing", "syntax error", true),
+  ]
+  for entry in cases {
+    let (pattern, actual, expected) = entry
+    let source = "statement error\ninvalid sql\n----\n" + pattern
+    let result = Ok(
+      run(source, execute=_ => Err(actual), query=_ => Err("unexpected query")),
+    ) catch {
+      error => Err(error)
+    }
+    match result {
+      Ok(1) => assert_true(expected)
+      Err(TestFailure(1, message)) => {
+        assert_false(expected)
+        assert_true(message.contains("matching regex"))
+      }
+      _ => fail("unexpected result for \{pattern}")
+    }
+  }
+}
+
+///|
+test "an invalid negative error regex fails before SQL runs" {
+  let calls = []
+  let result = Ok(
+    run(
+      "statement error\ninvalid sql\n----\n<!REGEX>:[",
+      execute=sql => {
+        calls.push(sql)
+        Err("syntax error")
+      },
+      query=_ => Err("unexpected query"),
+    ),
+  ) catch {
+    error => Err(error)
+  }
+  guard result is Err(TestFailure(4, message)) else {
+    fail("expected an invalid regex at line 4")
+  }
+  assert_true(message.has_prefix("invalid error regex"))
+  assert_true(calls.is_empty())
+}
+
+///|
 test "an empty statement error block accepts any error" {
   let source = "statement error\ninvalid sql\n----"
   assert_eq(

@@ -33,6 +33,8 @@ moon -C examples/moondb run . --target native -- duckdb $fixture
 
 The fixture SHA-256 is `a32cde6683a61d0e19cdc3605c1e15108000231907e3e6865716b53efa4e349d`.
 
+The catalog fixture from the same revision exercises both literal and regex error blocks. All 20 records pass on DuckDB v1.5.4. To repeat the validation, use the same commands with `test/sql/catalog/test_catalog_errors.test`. Its SHA-256 is `6665ffdd5fb9bf558895a8c50bbf974eaeb027e607b24682d2d29006a6ca270d`. [Upstream catalog fixture](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/catalog/test_catalog_errors.test)
+
 ## Empty-result compatibility experiment
 
 A local MoonDB patch adds `Driver.query_result`. The SQLite and DuckDB drivers preserve column names from the same execution that produces the rows. MoonSLT uses the length of that column list to check the query header.
