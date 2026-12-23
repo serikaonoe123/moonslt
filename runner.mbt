@@ -250,13 +250,19 @@ fn parse(
       } else {
         let values = []
         let mut patterns = None
+        let result_start = i
         while i < lines.length() && !lines[i].is_empty() {
-          let value = lines[i]
-          let fields = if tab_separated {
+          i += 1
+        }
+        let has_tabs = tab_separated &&
+          lines[result_start:i].iter().any(value => value.contains("\t"))
+        for result_line in result_start..<i {
+          let value = lines[result_line]
+          let fields = if has_tabs {
             let fields = value.split("\t").collect()
             guard fields.length() == columns.length() else {
               raise TestFailure(
-                i + 1,
+                result_line + 1,
                 "expected \{columns.length()} tab-separated values",
               )
             }
@@ -270,14 +276,16 @@ fn parse(
               if !skip_record {
                 found[values.length()] = compile_regex(pattern, negated) catch {
                   _ =>
-                    raise TestFailure(i + 1, "invalid result regex: \{pattern}")
+                    raise TestFailure(
+                      result_line + 1,
+                      "invalid result regex: \{pattern}",
+                    )
                 }
               }
               patterns = Some(found)
             }
             values.push(field.to_owned())
           }
-          i += 1
         }
         guard values.length() % columns.length() == 0 else {
           raise TestFailure(line, "expected result does not match column count")
@@ -573,6 +581,8 @@ fn check_error(
 ///|
 /// Run a file's records in order using a single caller-provided database session.
 /// Expected values follow the specified sort order in the file.
+/// With `tab_separated`, a result block containing a tab uses one tab-separated
+/// row per line. Other blocks use one value per line in row order.
 /// An engine name is required when the file uses skipif or onlyif.
 /// The optional empty-result callback replaces `query` only for inline empty expectations.
 /// It receives SQL, the one-based header line, and the expected column types.

@@ -221,6 +221,27 @@ test "a NULL and empty string mismatch points to the query" {
 }
 
 ///|
+test "each query block can use tab-separated rows or one value per line" {
+  let source = "query IT nosort same\nSELECT result\n----\n1\talpha\n2\t<REGEX>:b.*\n\nquery IT nosort same\nSELECT result\n----\n1\nalpha\n2\n<REGEX>:b.*\n"
+  let execute = _ => Err("unexpected statement")
+  let query = _ => {
+    Ok({
+      columns: 2,
+      rows: [[Integer(1L), Text("alpha")], [Integer(2L), Text("beta")]],
+    })
+  }
+  assert_eq(run(source, execute~, query~, tab_separated=true), 2)
+  let truncated = "query IT\nSELECT result\n----\n1\nalpha\n2\n"
+  let result = Ok(run(truncated, execute~, query~, tab_separated=true)) catch {
+    error => Err(error)
+  }
+  guard result
+    is Err(TestFailure(1, "expected result does not match column count")) else {
+    fail("expected an incomplete value-wise row to be rejected")
+  }
+}
+
+///|
 test "tab-separated results preserve spaces and reject uneven rows" {
   let query = _ => {
     Ok({ columns: 2, rows: [[Text(" two words "), Integer(1L)]], })
