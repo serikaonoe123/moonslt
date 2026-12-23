@@ -576,6 +576,8 @@ fn check_error(
 /// An engine name is required when the file uses skipif or onlyif.
 /// The optional empty-result callback replaces `query` only for inline empty expectations.
 /// It receives SQL, the one-based header line, and the expected column types.
+/// With `results_as_text`, the header gives the result width and cells use `T`
+/// rendering. Adapters can supply engine-specific formatting in `Cell::Text`.
 /// Returns the number of executed SQL records.
 pub fn run(
   source : String,
@@ -583,6 +585,7 @@ pub fn run(
   query~ : (String) -> Result[QueryResult, String],
   tab_separated~ : Bool = false,
   engine? : String,
+  results_as_text~ : Bool = false,
   query_expect_empty? : (String, Int32, ArrayView[Char]) -> Result[
     QueryResult,
     String,
@@ -628,8 +631,14 @@ pub fn run(
           _ => query(record.sql)
         }
         match result {
-          Ok(result) =>
-            compare_query(record, columns, order, label, labels, result)
+          Ok(result) => {
+            let types = if results_as_text {
+              columns.map(_ => 'T')
+            } else {
+              columns
+            }
+            compare_query(record, types, order, label, labels, result)
+          }
           Err(error) =>
             raise TestFailure(
               record.line,

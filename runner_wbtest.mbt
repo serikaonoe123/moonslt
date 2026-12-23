@@ -114,6 +114,24 @@ test "an invalid negative error regex fails before SQL runs" {
 }
 
 ///|
+test "text result mode uses header width and preserves cell text" {
+  let source = "query III\nSELECT result\n----\nplan\tNULL\t(empty)\n"
+  let query = _ => Ok({ columns: 3, rows: [[Text("plan"), Null, Text("")]], })
+  let execute = _ => Err("unexpected statement")
+  assert_eq(
+    run(source, execute~, query~, tab_separated=true, results_as_text=true),
+    1,
+  )
+  let result = Ok(run(source, execute~, query~, tab_separated=true)) catch {
+    error => Err(error)
+  }
+  guard result is Err(TestFailure(1, message)) else {
+    fail("expected typed comparison to fail")
+  }
+  assert_true(message.contains("expected \"plan\", got \"0\""))
+}
+
+///|
 test "query regexes match individual tab-separated cells after sorting" {
   let source = "query IT rowsort\nSELECT plan\n----\n1\t<REGEX>:SCAN.*FILTER\n2\t<!REGEX>:.*FILTER.*\n"
   let query = _ => {
