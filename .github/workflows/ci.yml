@@ -1,0 +1,49 @@
+name: MoonSLT CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f # v1.22
+        with:
+          version: '1.0.0-rc1+3c0520448'
+          core-version: '1.0.0-rc1+3c0520448'
+      - name: Refresh Mooncakes index
+        run: moon update
+      - name: Check formatting
+        run: |
+          moon fmt --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          moon -C examples/moondb fmt --check
+      - name: Check native code
+        run: moon check --target native --deny-warn
+      - name: Test Native, JS, Wasm and Wasm-GC
+        run: |
+          foreach ($target in @('native', 'js', 'wasm', 'wasm-gc')) {
+            moon test --target $target --deny-warn
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Build release CLI
+        run: moon build cmd/moonslt --target native --release --deny-warn
+      - name: Verify pinned SQLite and DuckDB corpus
+        run: ./scripts/check-corpus.ps1

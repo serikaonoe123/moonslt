@@ -42,6 +42,8 @@ moon test --target native --deny-warn
 
 The root package also runs its unit tests on JS. MIT license.
 
+GitHub Actions checks formatting and runs the Native, JS, Wasm and Wasm-GC suites on Windows and Linux x64. The corpus check verifies the SHA-256 of each fixture and the DuckDB release archive before use. To repeat that check locally with PowerShell 7 and the pinned MoonBit toolchain, run `pwsh -File scripts/check-corpus.ps1` from the repository root. [CI runs](https://github.com/serikaonoe123/moonslt/actions/workflows/ci.yml)
+
 ## Verify the original SQLite test corpus
 
 The original `select1.test` fixture passed with 1,031 records, including 909 MD5 assertions. The download below uses a fixed revision. [Source fixture](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/select1.test) · [Fixture license](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/COPYRIGHT.md) · [MoonBit MD5 dependency](https://mooncakes.io/docs/gmlewis/md5)
