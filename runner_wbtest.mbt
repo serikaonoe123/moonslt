@@ -114,6 +114,66 @@ test "an invalid negative error regex fails before SQL runs" {
 }
 
 ///|
+test "query regexes match individual tab-separated cells after sorting" {
+  let source = "query IT rowsort\nSELECT plan\n----\n1\t<REGEX>:SCAN.*FILTER\n2\t<!REGEX>:.*FILTER.*\n"
+  let query = _ => {
+    Ok({
+      columns: 2,
+      rows: [[Integer(2L), Text("SCAN")], [Integer(1L), Text("SCAN\nFILTER")]],
+    })
+  }
+  let execute = _ => Err("unexpected statement")
+  assert_eq(run(source, execute~, query~, tab_separated=true), 1)
+  let wrong = source.replace_all(
+    old="<REGEX>:SCAN.*FILTER",
+    new="<REGEX>:FILTER",
+  )
+  let result = Ok(run(wrong, execute~, query~, tab_separated=true)) catch {
+    error => Err(error)
+  }
+  guard result is Err(TestFailure(1, message)) else {
+    fail("expected a full-match failure")
+  }
+  assert_true(message.contains("result value 2: expected"))
+}
+
+///|
+test "skipped result regexes do not seed query labels" {
+  let source =
+    #|skipif sqlite
+    #|query T nosort shared
+    #|SELECT 'ignored'
+    #|----
+    #|<REGEX>:[
+    #|
+    #|query T nosort shared
+    #|SELECT 'plan'
+    #|----
+    #|<REGEX>:plan.*
+    #|
+    #|query T nosort shared
+    #|SELECT 'plan'
+    #|----
+    #|plan
+  let query = sql => {
+    if sql == "SELECT 'plan'" {
+      Ok({ columns: 1, rows: [[Text("plan")]], })
+    } else {
+      Err("unexpected query")
+    }
+  }
+  let execute = _ => Err("unexpected statement")
+  assert_eq(run(source, execute~, query~, engine="sqlite"), 2)
+  let result = Ok(run(source, execute~, query~, engine="duckdb")) catch {
+    error => Err(error)
+  }
+  guard result is Err(TestFailure(5, message)) else {
+    fail("expected invalid result regex")
+  }
+  assert_true(message.has_prefix("invalid result regex"))
+}
+
+///|
 test "an empty statement error block accepts any error" {
   let source = "statement error\ninvalid sql\n----"
   assert_eq(

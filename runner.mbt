@@ -36,12 +36,19 @@ priv enum RecordKind {
 ///|
 priv enum ErrorExpectation {
   Literal(String)
-  Pattern(String, @string.Regex, negated~ : Bool)
+  Pattern(RegexExpectation)
+}
+
+///|
+priv struct RegexExpectation {
+  source : String
+  regex : @string.Regex
+  negated : Bool
 }
 
 ///|
 priv enum Expected {
-  Values(Array[String])
+  Values(Array[String], patterns~ : Map[Int32, RegexExpectation]?)
   Hashed(Int32, String)
 }
 
@@ -102,24 +109,43 @@ fn parse_header(
 }
 
 ///|
+fn regex_pattern(text : StringView) -> (StringView, Bool)? {
+  match text.strip_prefix("<REGEX>:") {
+    Some(pattern) => Some((pattern, false))
+    None => text.strip_prefix("<!REGEX>:").map(pattern => (pattern, true))
+  }
+}
+
+///|
+fn compile_regex(
+  pattern : StringView,
+  negated : Bool,
+) -> RegexExpectation raise {
+  // Compose the anchors as separate expressions so invalid user patterns
+  // cannot change the grouping of the full-string match.
+  let regex = @string.Regex("^") + @string.Regex(pattern) + @string.Regex("$")
+  { source: pattern.to_owned(), regex, negated, }
+}
+
+///|
+fn RegexExpectation::accepts(
+  self : RegexExpectation,
+  observed : String,
+) -> Bool {
+  (self.regex.execute(observed[:]) is Some(_)) != self.negated
+}
+
+///|
 fn parse_error_expectation(
   text : String,
   line : Int32,
 ) -> ErrorExpectation raise TestFailure {
-  let (pattern, negated) = match text[:].strip_prefix("<REGEX>:") {
-    Some(pattern) => (pattern, false)
-    None =>
-      match text[:].strip_prefix("<!REGEX>:") {
-        Some(pattern) => (pattern, true)
-        None => return Literal(text)
-      }
+  guard regex_pattern(text[:]) is Some((pattern, negated)) else {
+    return Literal(text)
   }
-  // Compose the anchors as separate expressions so invalid user patterns
-  // cannot change the grouping of the full-string match.
-  let regex = (@string.Regex("^") + @string.Regex(pattern) + @string.Regex("$")) catch {
+  Pattern(compile_regex(pattern, negated)) catch {
     _ => raise TestFailure(line, "invalid error regex: \{pattern}")
   }
-  Pattern(pattern.to_owned(), regex, negated~)
 }
 
 ///|
@@ -192,7 +218,7 @@ fn parse(
       i += 1
     }
     guard !sql.is_empty() else { raise TestFailure(line, "missing SQL") }
-    let mut expected = Values([])
+    let mut expected = Values([], patterns=None)
     if kind is Query(columns, _, _) {
       guard i < lines.length() && lines[i].trim() == "----" else {
         raise TestFailure(line, "missing query result separator")
@@ -223,9 +249,10 @@ fn parse(
         }
       } else {
         let values = []
+        let mut patterns = None
         while i < lines.length() && !lines[i].is_empty() {
           let value = lines[i]
-          if tab_separated {
+          let fields = if tab_separated {
             let fields = value.split("\t").collect()
             guard fields.length() == columns.length() else {
               raise TestFailure(
@@ -233,18 +260,29 @@ fn parse(
                 "expected \{columns.length()} tab-separated values",
               )
             }
-            for field in fields {
-              values.push(field.to_owned())
-            }
+            fields.iter()
           } else {
-            values.push(value.to_owned())
+            Iter::singleton(value)
+          }
+          for field in fields {
+            if regex_pattern(field) is Some((pattern, negated)) {
+              let found = patterns.unwrap_or_else(() => Map([]))
+              if !skip_record {
+                found[values.length()] = compile_regex(pattern, negated) catch {
+                  _ =>
+                    raise TestFailure(i + 1, "invalid result regex: \{pattern}")
+                }
+              }
+              patterns = Some(found)
+            }
+            values.push(field.to_owned())
           }
           i += 1
         }
         guard values.length() % columns.length() == 0 else {
           raise TestFailure(line, "expected result does not match column count")
         }
-        expected = Values(values)
+        expected = Values(values, patterns~)
       }
     } else if i < lines.length() && lines[i].trim() == "----" {
       guard kind is StatementError(_) else {
@@ -419,7 +457,7 @@ fn compare_query(
     actual.sort_by(compare_values)
   }
   let digest = match (label, record.expected) {
-    (None, Values(_)) => ""
+    (None, Values(_, ..)) => ""
     _ => hash_values(actual)
   }
   if record.hash_threshold is Some(threshold) {
@@ -431,8 +469,8 @@ fn compare_query(
       )
     }
   }
-  let expected_values = match record.expected {
-    Values(values) => values
+  let (expected_values, patterns) = match record.expected {
+    Values(values, patterns~) => (values, patterns)
     Hashed(expected_count, expected_hash) => {
       guard actual.length() == expected_count else {
         raise TestFailure(
@@ -453,7 +491,12 @@ fn compare_query(
   for i in 0..<expected_values.length().max(actual.length()) {
     let expected = expected_values.get(i)
     let observed = actual.get(i)
-    if expected != observed {
+    let matches = match (patterns, observed) {
+      (Some(patterns), Some(value)) if patterns.get(i) is Some(regex) =>
+        regex.accepts(value)
+      _ => expected == observed
+    }
+    if !matches {
       let a = expected
         .map(value => value.escape(quote=true))
         .unwrap_or("<end of result>")
@@ -513,13 +556,12 @@ fn check_error(
       }
       "containing \{text.escape(quote=true)}"
     }
-    Pattern(pattern, regex, negated~) => {
-      let matches = regex.execute(actual[:]) is Some(_)
-      if matches != negated {
+    Pattern(pattern) => {
+      if pattern.accepts(actual) {
         return
       }
-      let comparison = if negated { "not matching" } else { "matching" }
-      "\{comparison} regex \{pattern.escape(quote=true)}"
+      let comparison = if pattern.negated { "not matching" } else { "matching" }
+      "\{comparison} regex \{pattern.source.escape(quote=true)}"
     }
   }
   raise TestFailure(
@@ -554,9 +596,9 @@ pub fn run(
       if record.kind is Query(_, _, Some(_) as label) {
         match record.expected {
           Hashed(_, digest) => check_label(labels, label, record.line, digest)
-          Values(values) if !values.is_empty() =>
+          Values(values, patterns=None) if !values.is_empty() =>
             check_label(labels, label, record.line, hash_values(values))
-          Values(_) => ()
+          Values(_, ..) => ()
         }
       }
       continue
@@ -581,7 +623,7 @@ pub fn run(
         }
       Query(columns, order, label) => {
         let result = match (record.expected, query_expect_empty) {
-          (Values([]), Some(callback)) =>
+          (Values([], ..), Some(callback)) =>
             callback(record.sql, record.line, columns[:])
           _ => query(record.sql)
         }
