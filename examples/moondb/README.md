@@ -1,8 +1,10 @@
-# Run an upstream SQL fixture on SQLite and DuckDB
+# 在 SQLite 和 DuckDB 上运行同一份测试
 
-This example connects MoonSLT to MoonDB's existing `Driver` interface once. MoonDB supplies the SQLite and DuckDB drivers. The pinned DuckDB fixture covers table creation, insertion and a two-column `UNION ALL` query with aliases. Both drivers ran the original fixture on Windows. [MoonDB](https://github.com/moonbitstack/moondb) · [Upstream fixture](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/setops/test_union_subquery.test) · [Upstream MIT license](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/LICENSE)
+[English](README.en.md)
 
-Run these commands from the repository root in PowerShell with MoonBit `1.0.0-rc1+3c0520448` and a C compiler. Set `MOONDUCKDB_LIBRARY` to the path of the official DuckDB v1.5.4 `duckdb.dll` from the x64 Windows archive. [DuckDB v1.5.4 binaries](https://github.com/duckdb/duckdb/releases/tag/v1.5.4)
+示例通过 MoonDB 的 `Driver` 接口接入 MoonSLT，可以切换 MoonDB 提供的 SQLite 和 DuckDB 驱动。固定版本的 DuckDB 上游用例覆盖建表、插入，以及返回两列并指定别名的 `UNION ALL` 查询。两个驱动均在 Windows 上跑通了原版用例。 [MoonDB](https://github.com/moonbitstack/moondb) · [上游用例](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/setops/test_union_subquery.test) · [上游 MIT 许可证](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/LICENSE)
+
+准备 MoonBit `1.0.0-rc1+3c0520448` 和 C 编译器，在 Git 仓库根目录通过 PowerShell 运行下列命令。先从 DuckDB v1.5.4 的官方 Windows x64 归档解出 `duckdb.dll`，将环境变量 `MOONDUCKDB_LIBRARY` 设为 DLL 的路径。 [DuckDB v1.5.4 下载](https://github.com/duckdb/duckdb/releases/tag/v1.5.4)
 
 ```powershell
 curl.exe --fail --location --output upstream-union-subquery.test https://raw.githubusercontent.com/duckdb/duckdb/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/setops/test_union_subquery.test
@@ -13,15 +15,15 @@ moon -C examples/moondb run . --target native -- sqlite $fixture
 moon -C examples/moondb run . --target native -- duckdb $fixture
 ```
 
-The SHA-256 is `b0fb534e15034e89eadf47077bc79f3490ff6940ef694753e6b8cff34ebbd3e8`. Each command should report three passing records. For a negative control, copy the fixture and change the second column of the last expected row from `2` to `3`. Use the copy as the input. Each command exits with status `1` and points to the SQL record and differing value.
+测试文件的 SHA-256 为 `b0fb534e15034e89eadf47077bc79f3490ff6940ef694753e6b8cff34ebbd3e8`。两个运行命令应各报告 3 条记录通过。如需验证失败路径，可以复制测试文件，将最后一行预期结果的第二列从 `2` 改成 `3`，再把副本传给命令。两个命令都会以状态码 `1` 退出，并指出 SQL 记录和不匹配的值。
 
-MoonDB's CI already builds its native SQLite driver and fetches the DuckDB shared library for the native DuckDB job. A trial integration can run this fixture alongside its existing driver contract tests. [MoonDB CI](https://github.com/moonbitstack/moondb/blob/master/.github/workflows/ci.yml)
+MoonDB 的 CI 已经构建原生 SQLite 驱动，也会在原生 DuckDB 任务中下载共享库。如果要试接入 MoonDB，可以把这份用例与现有的驱动接口测试一起运行。 [MoonDB CI](https://github.com/moonbitstack/moondb/blob/master/.github/workflows/ci.yml)
 
-This example exercises nonempty integer and text results. MoonDB's `Driver.query` returns its column names on each row. An empty result therefore has no column metadata, so this adapter reports an explicit error if it encounters one. The main repository's SQLite CLI reads column metadata from the prepared statement and supports empty results.
+这个示例覆盖返回至少一行的整数和文本结果。MoonDB 的 `Driver.query` 把列名放在每条结果行上，零行结果因此缺少列元数据，示例适配器在这种情况下会明确报错。MoonSLT 自带的 SQLite 命令行工具从预编译语句读取列元数据，支持零行结果。
 
-## Verify DuckDB error messages
+## 验证 DuckDB 错误消息
 
-The original table-creation fixture uses `statement error` with both empty blocks and literal error messages. All four records pass on DuckDB v1.5.4. [Upstream fixture](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/catalog/test_incorrect_table_creation.test)
+上游的建表用例使用 `statement error` 检查报错，其中既有空的错误块，也有指定字面文本的错误块。DuckDB v1.5.4 上 4 条记录全部通过。 [上游建表用例](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/catalog/test_incorrect_table_creation.test)
 
 ```powershell
 New-Item -ItemType Directory -Path _build -Force | Out-Null
@@ -31,13 +33,13 @@ $fixture = (Resolve-Path -LiteralPath _build/upstream-duckdb-incorrect-table-cre
 moon -C examples/moondb run . --target native -- duckdb $fixture
 ```
 
-The fixture SHA-256 is `a32cde6683a61d0e19cdc3605c1e15108000231907e3e6865716b53efa4e349d`.
+测试文件的 SHA-256 为 `a32cde6683a61d0e19cdc3605c1e15108000231907e3e6865716b53efa4e349d`。
 
-The catalog fixture from the same revision exercises both literal and regex error blocks. All 20 records pass on DuckDB v1.5.4. To repeat the validation, use the same commands with `test/sql/catalog/test_catalog_errors.test`. Its SHA-256 is `6665ffdd5fb9bf558895a8c50bbf974eaeb027e607b24682d2d29006a6ca270d`. [Upstream catalog fixture](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/catalog/test_catalog_errors.test)
+同一提交中的目录错误用例同时覆盖字面文本和正则表达式错误块，在 DuckDB v1.5.4 上 20 条记录全部通过。把上面的下载路径替换为 `test/sql/catalog/test_catalog_errors.test` 即可复现。该文件的 SHA-256 为 `6665ffdd5fb9bf558895a8c50bbf974eaeb027e607b24682d2d29006a6ca270d`。 [上游目录错误用例](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/catalog/test_catalog_errors.test)
 
-## Verify DuckDB query plans
+## 验证 DuckDB 查询计划
 
-With `--duckdb-results`, the query header supplies the column count. The adapter renders scalar values as text for comparison, including the two text columns in DuckDB's `EXPLAIN` output. Floating-point values use MoonBit's decimal string conversion. The unmodified upstream filter-pullup fixture passes all 22 records on DuckDB v1.5.4. [DuckDB result verification](https://duckdb.org/docs/lts/dev/sqllogictest/result_verification) · [Upstream filter-pullup fixture](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/optimizer/pullup_filters.test)
+使用 `--duckdb-results` 时，列数由查询头指定。适配器把标量值转换为文本来比较，DuckDB 的 `EXPLAIN` 输出也按两列文本处理。浮点值采用 MoonBit 的十进制字符串转换。在 DuckDB v1.5.4 上，上游过滤条件上提测试无需修改即可通过全部 22 条记录。 [DuckDB 结果验证](https://duckdb.org/docs/lts/dev/sqllogictest/result_verification) · [上游过滤条件上提用例](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/optimizer/pullup_filters.test)
 
 ```powershell
 New-Item -ItemType Directory -Path _build -Force | Out-Null
@@ -47,10 +49,10 @@ $fixture = (Resolve-Path -LiteralPath _build/upstream-duckdb-pullup-filters.test
 moon -C examples/moondb run . --target native -- duckdb --duckdb-results $fixture
 ```
 
-The fixture SHA-256 is `267e92c59df7051f4813564d7f54efe7fe024a00d0b70622a6845170bc16bbce`.
+测试文件的 SHA-256 为 `267e92c59df7051f4813564d7f54efe7fe024a00d0b70622a6845170bc16bbce`。
 
-## Empty-result compatibility experiment
+## 零行结果兼容性实验
 
-A local MoonDB patch adds `Driver.query_result`. The SQLite and DuckDB drivers preserve column names from the same execution that produces the rows. MoonSLT uses the length of that column list to check the query header.
+MoonDB 的本地补丁增加了 `Driver.query_result`。SQLite 和 DuckDB 驱动在取得查询行的同一次执行中保留列名。MoonSLT 使用列名列表的长度校验查询头中的列数。
 
-On Windows, both patched drivers passed the unmodified DuckDB empty-table fixture. Changing its `query I` header to `query II` made both report that line 8 expected two columns and got one. The earlier UNION fixture still passed. This experiment uses the local MoonDB revision `3d8599e`. The published-driver example above uses its existing dependency versions. [Empty-table test fixture](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/select/test_select_empty_table.test)
+在 Windows 上，打过补丁的两个驱动都通过了未修改的 DuckDB 空表用例。把 `query I` 改成 `query II` 后，两个驱动都报告第 8 行预期两列但实际只有一列。前面的 UNION 用例也仍然通过。实验使用 MoonDB 的本地提交 `3d8599e`，上面的可运行示例仍使用已发布的依赖版本。 [空表用例](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/select/test_select_empty_table.test)

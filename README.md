@@ -1,10 +1,12 @@
 # MoonSLT
 
-MoonSLT runs SQLLogicTest files using a caller-provided database adapter. The first adapter uses an in-memory SQLite database for each file. The parser and result comparison live in the root MoonBit package.
+[English](README.en.md)
 
-## Run the SQLite example
+MoonSLT 是用 MoonBit 编写的 SQLLogicTest 运行器。它读取测试文件，执行 SQL，并比较实际结果与预期结果。根包提供解析和比较功能，可以接入调用方提供的数据库适配器。仓库自带 SQLite 命令行工具，每个测试文件都在独立的内存数据库中运行。
 
-Use MoonBit `1.0.0-rc1+3c0520448` and a C compiler. To run from source, clone the repository and enter its root directory.
+## 快速开始
+
+准备 MoonBit `1.0.0-rc1+3c0520448` 和 C 编译器。克隆仓库后，在项目根目录运行 SQLite 示例。
 
 ```sh
 git clone https://github.com/serikaonoe123/moonslt.git
@@ -12,54 +14,54 @@ cd moonslt
 moon run cmd/moonslt --target native -- examples/basic.slt
 ```
 
-The example runs five records and checks that SQL `NULL` and an empty string produce distinct results. Changing the expected count on the last line to `2` makes the command report the file, the query line and the unequal values. Exit status `0` indicates success, `1` indicates an invalid test or failed expectation, and `2` indicates a command or input error.
+示例会运行 5 条测试记录，其中包含对 SQL `NULL` 和空字符串的区分。把示例最后一行的预期计数改成 `2`，就能看到命令输出文件名、查询行号和不匹配的值。退出码 `0` 表示通过，`1` 表示测试格式有误或结果不符，`2` 表示命令或输入错误。
 
-Pass multiple paths to run a batch. Directory inputs recursively collect `.slt` and `.test` files. Each file uses its own SQLite database.
+可以传入多个文件或目录批量运行。对于目录，工具会递归查找 `.slt` 和 `.test` 文件。每个文件使用独立的 SQLite 数据库。
 
 ```sh
 moon run cmd/moonslt --target native -- examples/basic.slt examples/real.slt
 moon run cmd/moonslt --target native -- examples/
 ```
 
-The CLI continues through the batch and prints the number of passing files, failing files and input errors. If any input fails to open, the batch exits with status `2`. A batch with test failures and readable inputs exits with status `1`. The `--legacy-sum-overflow-line` option selects a line in one explicit test file.
+批量运行会继续处理后续输入，最后汇总通过的文件数、失败的文件数和输入错误数。存在输入错误时优先返回 `2`。输入均有效但有测试失败时返回 `1`。`--legacy-sum-overflow-line` 需要指定单个测试文件及其中的查询行号。
 
-The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLite and DuckDB. [Cross-engine example](examples/moondb/README.md)
+MoonDB 示例使用同一个适配器，在 SQLite 和 DuckDB 上运行同一份 DuckDB 上游测试文件。[跨数据库示例](examples/moondb/README.md)
 
-## Supported records
+## 支持的测试语法
 
-- `statement ok` and `statement error`. An optional `----` block under `statement error` checks that the database error contains the supplied literal text, including line breaks. An omitted or empty block accepts any SQL error. [DuckDB error verification](https://www.duckdb.org/docs/1.4/dev/sqllogictest/result_verification#error-verification)
-- In an error block, `<REGEX>:` and `<!REGEX>:` require or forbid a match against the entire error message. A dot matches newlines. Patterns use MoonBit's regex syntax, which uses forms such as `[[:digit:]]` for digit classes. [MoonBit regex syntax](https://mooncakes.io/docs/moonbitlang/core/string)
-- The same markers can be used for an individual expected query value, including a field within a tab-separated row. Matching uses the rendered cell after any requested sorting. Query labels compare the actual results of those queries. [DuckDB result verification](https://duckdb.org/docs/2.0/dev/sqllogictest/result_verification#regex)
-- `query` with integer (`I`), text (`T`) and real (`R`) column types. A row's values occupy consecutive lines after `----`.
-- An `I` column renders signed 64-bit integers. Real results such as `AVG()` truncate toward zero, and text results use the signed decimal prefix after leading ASCII whitespace. Text without a decimal prefix renders as `0`. Both conversions clamp to the signed 64-bit range. `NaN` raises a comparison error.
-- A `T` column can render an integer result as decimal text, as in the original SQLite suite.
-- An `R` column converts integers to binary64 and renders numbers with three decimal places. Exact halfway values round away from zero. At magnitudes of `1e13` and above, MoonSLT uses SQLite 3.49.1's 16-significant-digit rounding and preserves the full fixed-point output. [Real-value example](examples/real.slt) · [SQLite printf](https://www.sqlite.org/printf.html)
-- With `tab_separated=true`, each result block supports either one value per line in row order or one tab-separated row per line. A tab anywhere in the block selects the tab-separated layout for that block. [DuckDB result layouts](https://duckdb.org/docs/lts/dev/sqllogictest/result_verification#row-wise-vs-value-wise-result-ordering)
-- `nosort`, `rowsort` and `valuesort`. Write expected values in their final comparison order.
-- `NULL` and `(empty)` represent SQL NULL and an empty text value.
-- A result block can contain `N values hashing to <md5>`. MoonSLT counts the rendered values and hashes the sorted result with one UTF-8 line per value. An explicit `hash-threshold N` applies to subsequent queries and selects the hash format when the value count exceeds `N`. A threshold of zero selects inline results. Files without a threshold use the format declared in each result block.
+- `statement ok` 要求 SQL 执行成功，`statement error` 要求执行报错。可以在后者的 `----` 块中写出错误消息必须包含的原文，换行也参与匹配。省略错误块或将其留空时，接受任意 SQL 错误。 [DuckDB 错误验证](https://www.duckdb.org/docs/1.4/dev/sqllogictest/result_verification#error-verification)
+- 错误块中的 `<REGEX>:` 和 `<!REGEX>:` 分别要求整条错误消息匹配或不匹配正则表达式。点号可匹配换行。表达式采用 MoonBit 语法，例如用 `[[:digit:]]` 匹配数字。 [MoonBit 正则语法](https://mooncakes.io/docs/moonbitlang/core/string)
+- 同样的标记也适用于单个查询预期值，包括制表符分隔行中的单个字段。匹配使用按要求排序后转换为文本的单元格值。带同一标签的查询比较实际结果。 [DuckDB 结果验证](https://duckdb.org/docs/2.0/dev/sqllogictest/result_verification#regex)
+- `query` 支持整数列 `I`、文本列 `T` 和实数列 `R`。默认在 `----` 之后按行顺序逐个写出值，每个值占一行。
+- `I` 列按有符号 64 位整数输出。像 `AVG()` 这样的实数结果向零截断。文本会先跳过开头的 ASCII 空白，再读取可带正负号的十进制整数前缀，没有数字前缀时输出 `0`。两种转换都会把超出范围的值限制在边界值。`NaN` 会触发比较错误。
+- `T` 列可以将整数转换为十进制文本，与原版 SQLite 测试集一致。
+- `R` 列先把整数转换为 binary64，再统一输出三位小数。恰好位于中点时向远离零的方向舍入。绝对值达到 `1e13` 时，按 SQLite 3.49.1 的 16 位有效数字规则舍入，保留完整的定点输出。 [实数示例](examples/real.slt) · [SQLite printf](https://www.sqlite.org/printf.html)
+- 启用 `tab_separated=true` 后，可以逐值换行，也可以每行写一条结果并用制表符分隔字段。某个结果块中出现制表符时，整个块都按后一种格式解析。 [DuckDB 结果布局](https://duckdb.org/docs/lts/dev/sqllogictest/result_verification#row-wise-vs-value-wise-result-ordering)
+- 支持 `nosort`、`rowsort` 和 `valuesort`。预期值应按最终比较顺序书写。
+- `NULL` 表示 SQL 的空值，`(empty)` 表示空字符串。
+- 结果块可以写成 `N values hashing to <md5>`。MoonSLT 统计转换后的值，并按排序后的比较顺序逐值写成 UTF-8 行来计算摘要。`hash-threshold N` 适用于之后的查询，值的数量超过 `N` 时使用摘要，阈值为零时使用逐值结果。文件没有设置阈值时，按各结果块声明的格式比较。
 
-Each record is separated by a blank line. Put `skipif <engine>` or `onlyif <engine>` immediately before the record. Multiple conditions must all allow the record to run. Engine names are case-insensitive. The SQLite CLI supplies `sqlite`. Library callers supply the optional `engine` argument for files with conditions.
+各条记录之间用空行分隔。`skipif <engine>` 或 `onlyif <engine>` 紧贴在记录前面，所有条件都允许运行时才执行。数据库引擎名不区分大小写。SQLite 命令行工具提供 `sqlite`，库调用方可以通过可选参数 `engine` 指定引擎。
 
-Directive lines accept trailing `#` comments after whitespace, as used by the original test corpus. SQL and expected result lines retain their literal `#` characters.
+指令行支持在空白之后用 `#` 添加行尾注释。SQL 和预期结果中的 `#` 会按原样保留。
 
-Append a label after a query's sort mode to require matching result digests within the file. A skipped labeled query can establish the digest from its declared expectation. An active `halt` ends the file. The CLI count covers executed statements and queries. [Original SQLLogicTest implementation](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/src/sqllogictest.c) · [SQLite adapter dependency](https://mooncakes.io/docs/moonbit-community/sqlite3)
+可以在查询的排序方式之后添加标签。同一文件中具有相同标签的查询必须得到相同的结果摘要。带标签的查询被跳过时，可以用它声明的预期结果建立摘要。执行到生效的 `halt` 会结束当前文件。命令行统计的是已执行的语句和查询。 [SQLLogicTest 原版实现](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/src/sqllogictest.c) · [SQLite 适配器依赖](https://mooncakes.io/docs/moonbit-community/sqlite3)
 
-## Run the unit tests
+## 测试与持续集成
 
 ```sh
 moon test --target native --deny-warn
 ```
 
-The root package also runs its unit tests on JS. MIT license.
+根包的单元测试也可以在 JS 后端运行。项目采用 [MIT 许可证](LICENSE)。
 
-GitHub Actions checks formatting and runs the Native, JS, Wasm and Wasm-GC suites on Windows and Linux x64. It also unpacks the Mooncakes candidate archive, builds the native CLI from the extracted source, and runs both SQLite examples. From a Git checkout, repeat the archive check with `pwsh -File scripts/check-package.ps1` using PowerShell 7 and the pinned MoonBit toolchain. [CI runs](https://github.com/serikaonoe123/moonslt/actions/workflows/ci.yml)
+GitHub Actions 在 Windows 和 Linux x64 上检查格式，并运行 Native、JS、Wasm 和 Wasm-GC 测试。CI 还会解开 Mooncakes 候选归档，从解包目录构建原生命令行工具并运行两个 SQLite 示例。本地可以使用 PowerShell 7 和指定的 MoonBit 工具链，在 Git 仓库根目录执行 `pwsh -File scripts/check-package.ps1` 复现归档检查。 [CI 运行记录](https://github.com/serikaonoe123/moonslt/actions/workflows/ci.yml)
 
-The corpus check verifies the SHA-256 of each fixture and the DuckDB release archive before use. From the checkout, build the release CLI with `moon build cmd/moonslt --target native --release` and run `pwsh -File scripts/check-corpus.ps1` to repeat the check.
+语料回归会先校验每个测试文件及 DuckDB 发布归档的 SHA-256。在 Git 仓库根目录运行 `moon build cmd/moonslt --target native --release`，再执行 `pwsh -File scripts/check-corpus.ps1` 即可复现。
 
-## Verify the original SQLite test corpus
+## 复现原版 SQLite 语料测试
 
-The original `select1.test` fixture passed with 1,031 records, including 909 MD5 assertions. The download below uses a fixed revision. [Source fixture](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/select1.test) · [Fixture license](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/COPYRIGHT.md) · [MoonBit MD5 dependency](https://mooncakes.io/docs/gmlewis/md5)
+原版 `select1.test` 的 1,031 条记录全部通过，其中包含 909 条 MD5 断言。下列命令下载固定提交中的测试文件。 [测试文件](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/select1.test) · [语料许可证](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/COPYRIGHT.md) · [MoonBit MD5 依赖](https://mooncakes.io/docs/gmlewis/md5)
 
 ```powershell
 New-Item -ItemType Directory -Path _build -Force | Out-Null
@@ -68,15 +70,15 @@ Get-FileHash -Algorithm SHA256 -LiteralPath _build/original-select1.test
 moon run cmd/moonslt --target native -- _build/original-select1.test
 ```
 
-The fixture SHA-256 is `e93b83d64d06f78aee0e690455b6c604e86ad9a339f77d927a782cefb6b0e1d5`.
+文件的 SHA-256 为 `e93b83d64d06f78aee0e690455b6c604e86ad9a339f77d927a782cefb6b0e1d5`。
 
-The same SQLite command passed 10,706 records across `select1.test` through `select5.test`, including 3,320 labeled queries in `select3.test`. It also passed the `REPLACE` and `DROP VIEW` evidence files, which cover conditional `halt` and shared labels in small files. [SELECT fixtures](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test) · [Evidence fixtures](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence)
+同一 SQLite 命令通过了 `select1.test` 至 `select5.test` 共 10,706 条记录，其中 `select3.test` 包含 3,320 条带标签的查询。`REPLACE` 和 `DROP VIEW` 两份语法验证用例也已通过，覆盖条件控制的 `halt` 和多条查询共享标签。 [SELECT 用例](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test) · [语法验证用例](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence)
 
-The directive-comment regression passed 5,069 records from `in2.test`, `slt_good_4.test`, `slt_good_13.test`, and `slt_good_129.test` from the same revision. [Original corpus](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test)
+指令行尾注释的回归测试使用同一提交中的 `in2.test`、`slt_good_4.test`、`slt_good_13.test` 和 `slt_good_129.test`，共通过 5,069 条记录。 [原版语料](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test)
 
-The original aggregation evidence file declares an empty result for an overflowing `SUM()` on line 480. The original SQLite runner stopped collecting rows when `sqlite3_step()` returned the error. MoonSLT reports `integer overflow` by default. [Aggregation evidence](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence/slt_lang_aggfunc.test) · [Original SQLite runner](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/src/slt_sqlite.c)
+原版聚合用例第 480 行的 `SUM()` 会溢出，用例却预期得到空结果。原版 SQLite 运行器在 `sqlite3_step()` 返回错误时停止收集行。MoonSLT 默认报告 `integer overflow`。 [聚合用例](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence/slt_lang_aggfunc.test) · [原版 SQLite 运行器](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/src/slt_sqlite.c)
 
-To verify all 80 records in the unmodified fixture with its legacy expectation, select the affected `query R` header line explicitly.
+如需按原来的预期验证文件中全部 80 条记录，可以用下列命令指定受影响的 `query R` 头部行号，直接运行原版文件。
 
 ```powershell
 New-Item -ItemType Directory -Path _build -Force | Out-Null
@@ -85,4 +87,4 @@ Get-FileHash -Algorithm SHA256 -LiteralPath _build/original-slt_lang_aggfunc.tes
 moon run cmd/moonslt --target native -- --legacy-sum-overflow-line 480 _build/original-slt_lang_aggfunc.test
 ```
 
-The fixture SHA-256 is `2a9d602e33c76766cba21d2f9a0e6ffda286f76445950ab187b544276c37abc9`. The option applies only to an inline empty `R` result for `SELECT SUM(column) FROM table` using an ordinary table column, when SQLite reports `integer overflow` before returning any rows. Other query errors still fail the test.
+文件的 SHA-256 为 `2a9d602e33c76766cba21d2f9a0e6ffda286f76445950ab187b544276c37abc9`。兼容选项仅适用于对普通表列执行 `SELECT SUM(column) FROM table`、预期为内联空 `R` 结果，且 SQLite 在返回任何行之前报告 `integer overflow` 的情形。其他查询错误仍会导致测试失败。
