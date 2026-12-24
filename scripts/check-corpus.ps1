@@ -40,9 +40,7 @@ function Test-CliBatch {
     Set-Content -LiteralPath (Join-Path $directory '01-wrong.slt') -Value @('query I', 'SELECT 1', '----', '2')
     Set-Content -LiteralPath (Join-Path $directory 'ignored.txt') -Value 'not a test'
     Set-Content -LiteralPath (Join-Path $nested '02-passing.test') -Value @('query I', 'SELECT 1', '----', '1')
-    $executable = '_build/native/release/build/cmd/moonslt/moonslt'
-    if ($IsWindows) { $executable += '.exe' }
-    $cli = (Resolve-Path -LiteralPath $executable).Path
+    $cli = (Resolve-Path -LiteralPath '_build/native/release/build/cmd/moonslt/moonslt.exe').Path
 
     $output = & $cli $directory 'examples/basic.slt' 2>&1
     $status = $LASTEXITCODE
