@@ -4,6 +4,10 @@ version = "0.1.0"
 
 license = "MIT"
 
+readme = "README.md"
+
+repository = "https://github.com/serikaonoe123/moonslt"
+
 description = "An embeddable SQLLogicTest runner for MoonBit"
 
 preferred_target = "native"

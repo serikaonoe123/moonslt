@@ -4,9 +4,11 @@ MoonSLT runs SQLLogicTest files using a caller-provided database adapter. The fi
 
 ## Run the SQLite example
 
-Use MoonBit `1.0.0-rc1+3c0520448` and a C compiler.
+Use MoonBit `1.0.0-rc1+3c0520448` and a C compiler. To run from source, clone the repository and enter its root directory.
 
 ```sh
+git clone https://github.com/serikaonoe123/moonslt.git
+cd moonslt
 moon run cmd/moonslt --target native -- examples/basic.slt
 ```
 
@@ -51,7 +53,9 @@ moon test --target native --deny-warn
 
 The root package also runs its unit tests on JS. MIT license.
 
-GitHub Actions checks formatting and runs the Native, JS, Wasm and Wasm-GC suites on Windows and Linux x64. The corpus check verifies the SHA-256 of each fixture and the DuckDB release archive before use. To repeat that check locally with PowerShell 7 and the pinned MoonBit toolchain, run `pwsh -File scripts/check-corpus.ps1` from the repository root. [CI runs](https://github.com/serikaonoe123/moonslt/actions/workflows/ci.yml)
+GitHub Actions checks formatting and runs the Native, JS, Wasm and Wasm-GC suites on Windows and Linux x64. It also unpacks the Mooncakes candidate archive, builds the native CLI from the extracted source, and runs both SQLite examples. From a Git checkout, repeat the archive check with `pwsh -File scripts/check-package.ps1` using PowerShell 7 and the pinned MoonBit toolchain. [CI runs](https://github.com/serikaonoe123/moonslt/actions/workflows/ci.yml)
+
+The corpus check verifies the SHA-256 of each fixture and the DuckDB release archive before use. From the checkout, build the release CLI with `moon build cmd/moonslt --target native --release` and run `pwsh -File scripts/check-corpus.ps1` to repeat the check.
 
 ## Verify the original SQLite test corpus
 

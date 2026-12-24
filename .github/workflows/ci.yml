@@ -53,5 +53,7 @@ jobs:
           }
       - name: Build release CLI
         run: moon build cmd/moonslt --target native --release --deny-warn
+      - name: Verify release archive
+        run: ./scripts/check-package.ps1
       - name: Verify pinned SQLite and DuckDB corpus
         run: ./scripts/check-corpus.ps1
