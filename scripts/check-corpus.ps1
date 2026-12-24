@@ -33,6 +33,35 @@ function Invoke-CorpusCase([string[]]$MoonArguments, [int]$ExpectedCount) {
     }
 }
 
+function Test-CliBatch {
+    $directory = Join-Path $corpus 'cli-batch'
+    $nested = Join-Path $directory 'nested'
+    New-Item -ItemType Directory -Force -Path $nested | Out-Null
+    Set-Content -LiteralPath (Join-Path $directory '01-wrong.slt') -Value @('query I', 'SELECT 1', '----', '2')
+    Set-Content -LiteralPath (Join-Path $directory 'ignored.txt') -Value 'not a test'
+    Set-Content -LiteralPath (Join-Path $nested '02-passing.test') -Value @('query I', 'SELECT 1', '----', '1')
+    $executable = '_build/native/release/build/cmd/moonslt/moonslt'
+    if ($IsWindows) { $executable += '.exe' }
+    $cli = (Resolve-Path -LiteralPath $executable).Path
+
+    $output = & $cli $directory 'examples/basic.slt' 2>&1
+    $status = $LASTEXITCODE
+    $output | Write-Host
+    if ($status -ne 1 -or !($output -match '01-wrong\.slt:1: result value 1:') -or
+        !($output -match 'Files passed 2, files failed 1, input errors 0')) {
+        throw 'Unexpected batch result for a failed expectation.'
+    }
+
+    $missing = Join-Path $directory 'missing.slt'
+    $output = & $cli $missing $directory 2>&1
+    $status = $LASTEXITCODE
+    $output | Write-Host
+    if ($status -ne 2 -or !($output -match 'missing\.slt:') -or
+        !($output -match 'Files passed 1, files failed 1, input errors 1')) {
+        throw 'Unexpected batch result for a missing input.'
+    }
+}
+
 Push-Location $repo
 try {
     $selects = @(
@@ -52,6 +81,7 @@ try {
     Invoke-CorpusCase ($sqlite + @('--legacy-sum-overflow-line', '480', $fixture)) 80
     Invoke-CorpusCase ($sqlite + 'examples/basic.slt') 5
     Invoke-CorpusCase ($sqlite + 'examples/real.slt') 3
+    Test-CliBatch
 
     if ($IsWindows) {
         $asset = 'libduckdb-windows-amd64.zip'

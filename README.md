@@ -12,6 +12,15 @@ moon run cmd/moonslt --target native -- examples/basic.slt
 
 The example runs five records and checks that SQL `NULL` and an empty string produce distinct results. Changing the expected count on the last line to `2` makes the command report the file, the query line and the unequal values. Exit status `0` indicates success, `1` indicates an invalid test or failed expectation, and `2` indicates a command or input error.
 
+Pass multiple paths to run a batch. Directory inputs recursively collect `.slt` and `.test` files. Each file uses its own SQLite database.
+
+```sh
+moon run cmd/moonslt --target native -- examples/basic.slt examples/real.slt
+moon run cmd/moonslt --target native -- examples/
+```
+
+The CLI continues through the batch and prints the number of passing files, failing files and input errors. If any input fails to open, the batch exits with status `2`. A batch with test failures and readable inputs exits with status `1`. The `--legacy-sum-overflow-line` option selects a line in one explicit test file.
+
 The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLite and DuckDB. [Cross-engine example](examples/moondb/README.md)
 
 ## Supported records
