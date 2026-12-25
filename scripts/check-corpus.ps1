@@ -75,6 +75,20 @@ try {
         $fixture = Get-PinnedFile "$sqliteSource/$name" "original-$name" $selects[$i][0]
         Invoke-CorpusCase ($sqlite + $fixture) $selects[$i][1]
     }
+    $additionalSqliteCases = @(
+        @('evidence/in2.test', '2002fcdee665882916dea3de6172ba0ae9b5aae704d661d8f7daa810e1222383', 53),
+        @('index/random/1000/slt_good_4.test', '33edf5431dfb42df5f8133e89a795592f3bbe6f5ca0c6c09b8fa1bce61b26c3d', 1032),
+        @('random/groupby/slt_good_13.test', '3947e40e43d77a7fa87789d2f0ba625ad7f9334a71689063577b0a3a6d76cc02', 3182),
+        @('random/aggregates/slt_good_129.test', '8edbe93c61baab1aace825b966983e45a558e330c8666dcd32c342fbeef647cf', 802),
+        @('evidence/slt_lang_replace.test', '4c385d89f22e3e168a3f2e173d2fcd69faf13ca51942e9687e0d0207d0052ed9', 14),
+        @('evidence/slt_lang_dropview.test', 'b57fde4c9d87bda2aa71c52c0fc45c0484e6fea68aae112dafc213feaecdf087', 13)
+    )
+    foreach ($case in $additionalSqliteCases) {
+        $relativePath, $sha256, $expectedCount = $case
+        $name = [IO.Path]::GetFileName($relativePath)
+        $fixture = Get-PinnedFile "$sqliteSource/$relativePath" "original-$name" $sha256
+        Invoke-CorpusCase ($sqlite + $fixture) $expectedCount
+    }
     $fixture = Get-PinnedFile "$sqliteSource/evidence/slt_lang_aggfunc.test" 'original-slt_lang_aggfunc.test' '2a9d602e33c76766cba21d2f9a0e6ffda286f76445950ab187b544276c37abc9'
     Invoke-CorpusCase ($sqlite + @('--legacy-sum-overflow-line', '480', $fixture)) 80
     Invoke-CorpusCase ($sqlite + 'examples/basic.slt') 5

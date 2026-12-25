@@ -101,7 +101,7 @@ moon run cmd/moonslt --target native -- _build/original-select1.test
 
 同一 SQLite 命令通过了 `select1.test` 至 `select5.test` 共 10,706 条记录，其中 `select3.test` 包含 3,320 条带标签的查询。`REPLACE` 和 `DROP VIEW` 两份语法验证用例也已通过，覆盖条件控制的 `halt` 和多条查询共享标签。 [SELECT 用例](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test) · [语法验证用例](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence)
 
-指令行尾注释的回归测试使用同一提交中的 `in2.test`、`slt_good_4.test`、`slt_good_13.test` 和 `slt_good_129.test`，共通过 5,069 条记录。 [原版语料](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test)
+CI 在 Windows 和 Linux 上运行同一提交中的 `in2.test`、`slt_good_4.test`、`slt_good_13.test` 和 `slt_good_129.test`，覆盖指令行尾注释，共检查 5,069 条记录。`REPLACE` 和 `DROP VIEW` 用例也纳入了这项回归。 [原版语料](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test)
 
 原版聚合用例第 480 行的 `SUM()` 会溢出，用例却预期得到空结果。原版 SQLite 运行器在 `sqlite3_step()` 返回错误时停止收集行。MoonSLT 默认报告 `integer overflow`。 [聚合用例](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence/slt_lang_aggfunc.test) · [原版 SQLite 运行器](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/src/slt_sqlite.c)
 

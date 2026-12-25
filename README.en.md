@@ -101,7 +101,7 @@ The fixture SHA-256 is `e93b83d64d06f78aee0e690455b6c604e86ad9a339f77d927a782cef
 
 The same SQLite command passed 10,706 records across `select1.test` through `select5.test`, including 3,320 labeled queries in `select3.test`. It also passed the `REPLACE` and `DROP VIEW` evidence files, which cover conditional `halt` and shared labels in small files. [SELECT fixtures](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test) · [Evidence fixtures](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence)
 
-The directive-comment regression passed 5,069 records from `in2.test`, `slt_good_4.test`, `slt_good_13.test`, and `slt_good_129.test` from the same revision. [Original corpus](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test)
+CI runs 5,069 records from `in2.test`, `slt_good_4.test`, `slt_good_13.test`, and `slt_good_129.test` at the same revision to check trailing directive comments on Windows and Linux. The same check also runs the `REPLACE` and `DROP VIEW` fixtures. [Original corpus](https://github.com/gregrahn/sqllogictest/tree/c93ac416f05635ff5cc490009add936d9753d01d/test)
 
 The original aggregation evidence file declares an empty result for an overflowing `SUM()` on line 480. The original SQLite runner stopped collecting rows when `sqlite3_step()` returned the error. MoonSLT reports `integer overflow` by default. [Aggregation evidence](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/test/evidence/slt_lang_aggfunc.test) · [Original SQLite runner](https://github.com/gregrahn/sqllogictest/blob/c93ac416f05635ff5cc490009add936d9753d01d/src/slt_sqlite.c)
 

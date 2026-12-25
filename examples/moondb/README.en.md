@@ -55,4 +55,6 @@ The fixture SHA-256 is `267e92c59df7051f4813564d7f54efe7fe024a00d0b70622a6845170
 
 A local MoonDB patch adds `Driver.query_result`. The SQLite and DuckDB drivers preserve column names from the same execution that produces the rows. MoonSLT uses the length of that column list to check the query header.
 
+The published MoonDB `0.5.0`, moonsqlite `0.5.0`, and moonduckdb `0.2.0` packages still expose column names through result rows in `query` and `query_stream`. A zero-row result supplies no column count for the adapter to check. [MoonDB API](https://mooncakes.io/docs/moonbitstack/moondb)
+
 On Windows, both patched drivers passed the unmodified DuckDB empty-table fixture. Changing its `query I` header to `query II` made both report that line 8 expected two columns and got one. The earlier UNION fixture still passed. This experiment uses the local MoonDB revision `3d8599e`. The published-driver example above uses its existing dependency versions. [Empty-table test fixture](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/select/test_select_empty_table.test)

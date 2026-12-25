@@ -55,4 +55,6 @@ moon -C examples/moondb run . --target native -- duckdb --duckdb-results $fixtur
 
 MoonDB 的本地补丁增加了 `Driver.query_result`。SQLite 和 DuckDB 驱动在取得查询行的同一次执行中保留列名。MoonSLT 使用列名列表的长度校验查询头中的列数。
 
+已核查 MoonDB `0.5.0`、moonsqlite `0.5.0` 和 moonduckdb `0.2.0` 的发布包。公开的 `query` 和 `query_stream` 接口仍通过结果行返回列名，因此零行查询缺少可供校验的列数。 [MoonDB 接口](https://mooncakes.io/docs/moonbitstack/moondb)
+
 在 Windows 上，打过补丁的两个驱动都通过了未修改的 DuckDB 空表用例。把 `query I` 改成 `query II` 后，两个驱动都报告第 8 行预期两列但实际只有一列。前面的 UNION 用例也仍然通过。实验使用 MoonDB 的本地提交 `3d8599e`，上面的可运行示例仍使用已发布的依赖版本。 [空表用例](https://github.com/duckdb/duckdb/blob/08e34c447bae34eaee3723cac61f2878b6bdf787/test/sql/select/test_select_empty_table.test)
