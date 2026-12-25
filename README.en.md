@@ -40,6 +40,8 @@ moon run cmd/moonslt --target native -- examples/
 
 The CLI continues through the batch and prints the number of passing files, failing files and input errors. If any input fails to open, the batch exits with status `2`. A batch with test failures and readable inputs exits with status `1`. The `--legacy-sum-overflow-line` option selects a line in one explicit test file.
 
+When running from source, use `moon run cmd/moonslt --target native -- --help` to print the usage. Place `--` before the file list to pass a filename beginning with a hyphen, as in `moon run cmd/moonslt --target native -- -- -case.slt`.
+
 The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLite and DuckDB. [Cross-engine example](examples/moondb/README.en.md)
 
 ## Use MoonSLT in a MoonBit project

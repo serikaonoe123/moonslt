@@ -33,15 +33,38 @@ function Invoke-CorpusCase([string[]]$MoonArguments, [int]$ExpectedCount) {
     }
 }
 
-function Test-CliBatch {
+function Test-CliArguments([string]$Cli) {
+    foreach ($flag in @('-h', '--help')) {
+        $output = & $Cli $flag
+        if ($LASTEXITCODE -ne 0 -or !($output -match '^Usage: moonslt ')) {
+            throw "Expected usage on stdout and exit status 0 for $flag."
+        }
+    }
+
+    $output = & $Cli '--unknown-option' 2>&1
+    if ($LASTEXITCODE -ne 2 -or !($output -match '^Usage: moonslt ')) {
+        throw 'Expected a usage error for an unknown option.'
+    }
+
+    Set-Content -LiteralPath (Join-Path $corpus '-literal.slt') -Value @('query I', 'SELECT 1', '----', '1')
+    Push-Location $corpus
+    try {
+        $output = & $Cli '--' '-literal.slt'
+        if ($LASTEXITCODE -ne 0 -or !($output -match '^-literal\.slt: 1 records passed$')) {
+            throw 'Expected the file after -- to run even with a leading dash.'
+        }
+    } finally {
+        Pop-Location
+    }
+}
+
+function Test-CliBatch([string]$Cli) {
     $directory = Join-Path $corpus 'cli-batch'
     $nested = Join-Path $directory 'nested'
     New-Item -ItemType Directory -Force -Path $nested | Out-Null
     Set-Content -LiteralPath (Join-Path $directory '01-wrong.slt') -Value @('query I', 'SELECT 1', '----', '2')
     Set-Content -LiteralPath (Join-Path $directory 'ignored.txt') -Value 'not a test'
     Set-Content -LiteralPath (Join-Path $nested '02-passing.test') -Value @('query I', 'SELECT 1', '----', '1')
-    $cli = (Resolve-Path -LiteralPath '_build/native/release/build/cmd/moonslt/moonslt.exe').Path
-
     $output = & $cli $directory 'examples/basic.slt' 2>&1
     $status = $LASTEXITCODE
     $output | Write-Host
@@ -93,7 +116,9 @@ try {
     Invoke-CorpusCase ($sqlite + @('--legacy-sum-overflow-line', '480', $fixture)) 80
     Invoke-CorpusCase ($sqlite + 'examples/basic.slt') 5
     Invoke-CorpusCase ($sqlite + 'examples/real.slt') 3
-    Test-CliBatch
+    $cli = (Resolve-Path -LiteralPath '_build/native/release/build/cmd/moonslt/moonslt.exe').Path
+    Test-CliArguments $cli
+    Test-CliBatch $cli
 
     if ($IsWindows) {
         $asset = 'libduckdb-windows-amd64.zip'

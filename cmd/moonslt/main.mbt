@@ -87,9 +87,25 @@ async fn Summary::run_path(
 }
 
 ///|
+let usage : String =
+  #|Usage: moonslt [--] <file-or-directory>...
+  #|       moonslt --legacy-sum-overflow-line <line> [--] <file>
+  #|       moonslt -h | --help
+  #|
+  #|Directories are searched recursively for .slt and .test files.
+  #|Exit status is 0 for success, 1 for a failed test, or 2 for a command or input error.
+  #|
+
+///|
 async fn main {
   let (paths, legacy_sum_overflow_line) = match @env.args() {
-    [_, "--legacy-sum-overflow-line", line, path] => {
+    [_, "-h" | "--help"] => {
+      @stdio.stdout.write(usage)
+      return
+    }
+    [_, "--", .. paths] if !paths.is_empty() => (paths.to_owned(), None)
+    [_, "--legacy-sum-overflow-line", line, path]
+    | [_, "--legacy-sum-overflow-line", line, "--", path] => {
       let number = @string.parse_int(line[:], radix=10) catch { _ => 0 }
       if number <= 0 {
         @stdio.stderr.write("Expected a positive query line number\n")
@@ -99,12 +115,10 @@ async fn main {
       ([path], Some(number))
     }
     [_, .. paths] if !paths.is_empty() &&
-      !paths.iter().any(path => path == "--legacy-sum-overflow-line") =>
+      !paths.iter().any(path => path.has_prefix("-")) =>
       (paths.to_owned(), None)
     _ => {
-      @stdio.stderr.write(
-        "Usage: moonslt <file-or-directory>...\n       moonslt --legacy-sum-overflow-line <line> <file>\n",
-      )
+      @stdio.stderr.write(usage)
       exit_status(2)
       return
     }

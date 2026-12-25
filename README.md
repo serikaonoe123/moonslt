@@ -40,6 +40,8 @@ moon run cmd/moonslt --target native -- examples/
 
 批量运行会继续处理后续输入，最后汇总通过的文件数、失败的文件数和输入错误数。存在输入错误时优先返回 `2`。输入均有效但有测试失败时返回 `1`。`--legacy-sum-overflow-line` 需要指定单个测试文件及其中的查询行号。
 
+从源码运行时，可用 `moon run cmd/moonslt --target native -- --help` 查看帮助。将 `--` 放在文件列表之前，可以传入以连字符开头的文件名，例如 `moon run cmd/moonslt --target native -- -- -case.slt`。
+
 MoonDB 示例使用同一个适配器，在 SQLite 和 DuckDB 上运行同一份 DuckDB 上游测试文件。[跨数据库示例](examples/moondb/README.md)
 
 ## 在 MoonBit 项目中使用
