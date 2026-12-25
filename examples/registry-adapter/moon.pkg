@@ -1,0 +1,7 @@
+import {
+  "serikaonoe123/moonslt" @slt,
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "native"

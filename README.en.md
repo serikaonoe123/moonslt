@@ -6,7 +6,22 @@ MoonSLT runs SQLLogicTest files using a caller-provided database adapter. The fi
 
 ## Run the SQLite example
 
-Use MoonBit `1.0.0-rc1+3c0520448` and a C compiler. To run from source, clone the repository and enter its root directory.
+Use MoonBit `1.0.0-rc1+3c0520448` and a C compiler.
+
+### Install from Mooncakes
+
+Download `basic.slt` into the current directory, then install and run the CLI. [Example file](https://raw.githubusercontent.com/serikaonoe123/moonslt/a3f91bed9a7222c355a5cd47a486afe07d5360bc/examples/basic.slt) · [Mooncakes package](https://mooncakes.io/docs/serikaonoe123/moonslt)
+
+```sh
+moon install serikaonoe123/moonslt/cmd/moonslt@0.1.0 --bin ./bin
+./bin/moonslt basic.slt
+```
+
+In Windows PowerShell, run `.\bin\moonslt.exe basic.slt`. The example prints `basic.slt: 5 records passed` on success.
+
+### Run from source
+
+Clone the repository and run the example from its root directory.
 
 ```sh
 git clone https://github.com/serikaonoe123/moonslt.git
@@ -26,6 +41,16 @@ moon run cmd/moonslt --target native -- examples/
 The CLI continues through the batch and prints the number of passing files, failing files and input errors. If any input fails to open, the batch exits with status `2`. A batch with test failures and readable inputs exits with status `1`. The `--legacy-sum-overflow-line` option selects a line in one explicit test file.
 
 The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLite and DuckDB. [Cross-engine example](examples/moondb/README.en.md)
+
+## Use MoonSLT in a MoonBit project
+
+Run `moon add serikaonoe123/moonslt@0.1.0` in your project and add `"serikaonoe123/moonslt" @slt` to the importing package's `moon.pkg`. Call `@slt.run` with an `execute` callback for statements and a `query` callback that returns the column count and rows. Supply the actual column count even when a query returns zero rows.
+
+The minimal example in the repository depends on the published `0.1.0` release. Its query callback handles `SELECT 42` and shows how to return a typed result. It prints `Adapter verified 1 record`. [Example source](examples/registry-adapter/main.mbt)
+
+```sh
+moon -C examples/registry-adapter run . --target native
+```
 
 ## Supported records
 
@@ -56,6 +81,8 @@ moon test --target native --deny-warn
 The root package also runs its unit tests on JS. MIT license.
 
 GitHub Actions checks formatting and runs the Native, JS, Wasm and Wasm-GC suites on Windows and Linux x64. It also unpacks the Mooncakes candidate archive, builds the native CLI from the extracted source, and runs both SQLite examples. From a Git checkout, repeat the archive check with `pwsh -File scripts/check-package.ps1` using PowerShell 7 and the pinned MoonBit toolchain. [CI runs](https://github.com/serikaonoe123/moonslt/actions/workflows/ci.yml)
+
+CI also installs the published `0.1.0` package from Mooncakes and runs both SQLite examples and the standalone library example. From the repository root, repeat this check with `pwsh -File scripts/check-registry.ps1`.
 
 The corpus check verifies the SHA-256 of each fixture and the DuckDB release archive before use. From the checkout, build the release CLI with `moon build cmd/moonslt --target native --release` and run `pwsh -File scripts/check-corpus.ps1` to repeat the check.
 

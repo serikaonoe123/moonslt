@@ -42,6 +42,8 @@ jobs:
         run: |
           moon fmt --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          moon -C examples/registry-adapter fmt --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           moon -C examples/moondb fmt --check
       - name: Check native code
         run: moon check --target native --deny-warn
@@ -55,5 +57,7 @@ jobs:
         run: moon build cmd/moonslt --target native --release --deny-warn
       - name: Verify release archive
         run: ./scripts/check-package.ps1
+      - name: Verify published Mooncakes package
+        run: ./scripts/check-registry.ps1
       - name: Verify pinned SQLite and DuckDB corpus
         run: ./scripts/check-corpus.ps1
