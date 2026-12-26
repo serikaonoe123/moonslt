@@ -48,7 +48,7 @@ The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLit
 
 Run `moon add serikaonoe123/moonslt` in your project and add `"serikaonoe123/moonslt" @slt` to the importing package's `moon.pkg`. Call `@slt.run` with an `execute` callback for statements and a `query` callback that returns the column count and rows. Supply the actual column count even when a query returns zero rows.
 
-The minimal example in the repository depends on the published `0.1.0` release. Its query callback handles `SELECT 42` and shows how to return a typed result. It prints `Adapter verified 1 record`. [Example source](examples/registry-adapter/main.mbt)
+The minimal example in the repository depends on the published `0.1.1` release. Its query callback handles `SELECT 42` and shows how to return a typed result. It prints `Adapter verified 1 record`. [Example source](examples/registry-adapter/main.mbt)
 
 ```sh
 moon -C examples/registry-adapter run . --target native
@@ -84,7 +84,7 @@ The root package also runs its unit tests on JS. MIT license.
 
 GitHub Actions checks formatting and runs the Native, JS, Wasm and Wasm-GC suites on Windows and Linux x64. It also unpacks the Mooncakes candidate archive, builds the native CLI from the extracted source, and runs both SQLite examples. From a Git checkout, repeat the archive check with `pwsh -File scripts/check-package.ps1` using PowerShell 7 and the pinned MoonBit toolchain. [CI runs](https://github.com/serikaonoe123/moonslt/actions/workflows/ci.yml)
 
-CI also installs the published `0.1.0` package from Mooncakes and runs both SQLite examples and the standalone library example. From the repository root, repeat this check with `pwsh -File scripts/check-registry.ps1`.
+CI also installs the published `0.1.1` package from Mooncakes, checks the command-line options, and runs both SQLite examples and the standalone library example. From the repository root, repeat this check with `pwsh -File scripts/check-registry.ps1`.
 
 The corpus check verifies the SHA-256 of each fixture and the DuckDB release archive before use. From the checkout, build the release CLI with `moon build cmd/moonslt --target native --release` and run `pwsh -File scripts/check-corpus.ps1` to repeat the check.
 
