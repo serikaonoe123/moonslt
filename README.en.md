@@ -42,6 +42,16 @@ The CLI continues through the batch and prints the number of passing files, fail
 
 When running from source, use `moon run cmd/moonslt --target native -- --help` to print the usage. Place `--` before the file list and quote filenames beginning with a hyphen, as in `moon run cmd/moonslt --target native -- -- '-case.slt'`.
 
+### JSON reports
+
+When running from source, put `--format json` before the file list or other options to write a single JSON report to stdout. The CLI uses the same exit codes as text mode.
+
+```sh
+moon run cmd/moonslt --target native -- --format json examples/basic.slt
+```
+
+The report sets `schema_version` to `1` and gives the `passed`, `failed`, and `input_errors` counts under `summary`. Each item in `files` has a `path` and `status`. A `passed` item includes `records_passed`, a `failed` item includes `line` and `message`, and an `input_error` item includes `message`. The CLI writes diagnostics for invalid command arguments to stderr.
+
 The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLite and DuckDB. [Cross-engine example](examples/moondb/README.en.md)
 
 ## Use MoonSLT in a MoonBit project

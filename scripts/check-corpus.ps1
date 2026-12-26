@@ -81,6 +81,32 @@ function Test-CliBatch([string]$Cli) {
         !($output -match 'Files passed 1, files failed 1, input errors 1')) {
         throw 'Unexpected batch result for a missing input.'
     }
+
+    $output = & $cli '--format' 'json' 'examples/basic.slt' 2>&1
+    $status = $LASTEXITCODE
+    $report = ($output -join "`n") | ConvertFrom-Json
+    if ($status -ne 0 -or $report.schema_version -ne 1 -or $report.files.Count -ne 1 -or
+        $report.files[0].path -ne 'examples/basic.slt' -or $report.files[0].status -ne 'passed' -or
+        $report.files[0].records_passed -ne 5 -or $report.summary.passed -ne 1 -or
+        $report.summary.failed -ne 0 -or $report.summary.input_errors -ne 0) {
+        throw 'Unexpected JSON report for one passing test file.'
+    }
+
+    $output = & $cli '--format' 'json' $missing $directory 2>&1
+    $status = $LASTEXITCODE
+    $report = ($output -join "`n") | ConvertFrom-Json
+    $inputError = $report.files | Where-Object status -eq 'input_error'
+    $failed = $report.files | Where-Object status -eq 'failed'
+    $passed = $report.files | Where-Object status -eq 'passed'
+    if ($status -ne 2 -or $report.files.Count -ne 3 -or $report.summary.passed -ne 1 -or
+        $report.summary.failed -ne 1 -or $report.summary.input_errors -ne 1 -or
+        $inputError.status -ne 'input_error' -or $inputError.path -ne $missing -or !$inputError.message -or
+        $failed.status -ne 'failed' -or [IO.Path]::GetFileName($failed.path) -ne '01-wrong.slt' -or
+        $failed.line -ne 1 -or $failed.message -notmatch 'expected "2", got "1"' -or
+        $passed.status -ne 'passed' -or [IO.Path]::GetFileName($passed.path) -ne '02-passing.test' -or
+        $passed.records_passed -ne 1) {
+        throw 'Unexpected JSON report for a batch with a test failure and an input error.'
+    }
 }
 
 Push-Location $repo

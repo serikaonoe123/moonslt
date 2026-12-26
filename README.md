@@ -42,6 +42,16 @@ moon run cmd/moonslt --target native -- examples/
 
 从源码运行时，可用 `moon run cmd/moonslt --target native -- --help` 查看帮助。将 `--` 放在文件列表之前，并用引号包住以连字符开头的文件名，例如 `moon run cmd/moonslt --target native -- -- '-case.slt'`。
 
+### JSON 报告
+
+从源码运行时，在文件列表或其他选项前加上 `--format json`，标准输出会收到一份 JSON 报告，退出码与文本模式相同。
+
+```sh
+moon run cmd/moonslt --target native -- --format json examples/basic.slt
+```
+
+报告的 `schema_version` 为 `1`，`summary` 包含 `passed`、`failed` 和 `input_errors` 三项计数。`files` 中的每一项都包含 `path` 和 `status`。状态为 `passed` 时附有 `records_passed`，为 `failed` 时附有 `line` 和 `message`，为 `input_error` 时附有 `message`。命令行参数无效时，诊断信息会写入标准错误。
+
 MoonDB 示例使用同一个适配器，在 SQLite 和 DuckDB 上运行同一份 DuckDB 上游测试文件。[跨数据库示例](examples/moondb/README.md)
 
 ## 在 MoonBit 项目中使用
