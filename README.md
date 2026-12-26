@@ -13,7 +13,7 @@ MoonSLT 是用 MoonBit 编写的 SQLLogicTest 运行器。它读取测试文件�
 下载示例文件 `basic.slt` 到当前目录，然后安装并运行命令行工具。 [示例文件](https://raw.githubusercontent.com/serikaonoe123/moonslt/a3f91bed9a7222c355a5cd47a486afe07d5360bc/examples/basic.slt) · [Mooncakes 发布页](https://mooncakes.io/docs/serikaonoe123/moonslt)
 
 ```sh
-moon install serikaonoe123/moonslt/cmd/moonslt@0.1.0 --bin ./bin
+moon install serikaonoe123/moonslt/cmd/moonslt --bin ./bin
 ./bin/moonslt basic.slt
 ```
 
@@ -40,13 +40,13 @@ moon run cmd/moonslt --target native -- examples/
 
 批量运行会继续处理后续输入，最后汇总通过的文件数、失败的文件数和输入错误数。存在输入错误时优先返回 `2`。输入均有效但有测试失败时返回 `1`。`--legacy-sum-overflow-line` 需要指定单个测试文件及其中的查询行号。
 
-从源码运行时，可用 `moon run cmd/moonslt --target native -- --help` 查看帮助。将 `--` 放在文件列表之前，可以传入以连字符开头的文件名，例如 `moon run cmd/moonslt --target native -- -- -case.slt`。
+从源码运行时，可用 `moon run cmd/moonslt --target native -- --help` 查看帮助。将 `--` 放在文件列表之前，并用引号包住以连字符开头的文件名，例如 `moon run cmd/moonslt --target native -- -- '-case.slt'`。
 
 MoonDB 示例使用同一个适配器，在 SQLite 和 DuckDB 上运行同一份 DuckDB 上游测试文件。[跨数据库示例](examples/moondb/README.md)
 
 ## 在 MoonBit 项目中使用
 
-在现有项目中执行 `moon add serikaonoe123/moonslt@0.1.0`，然后在使用它的包的 `moon.pkg` 中加入 `"serikaonoe123/moonslt" @slt`。调用 `@slt.run` 时，`execute` 用于执行语句，`query` 返回列数及各行的值。即使查询返回零行，也要提供实际列数。
+在现有项目中执行 `moon add serikaonoe123/moonslt`，然后在使用它的包的 `moon.pkg` 中加入 `"serikaonoe123/moonslt" @slt`。调用 `@slt.run` 时，`execute` 用于执行语句，`query` 返回列数及各行的值。即使查询返回零行，也要提供实际列数。
 
 仓库中的最小示例依赖已发布的 `0.1.0`。它用一个仅处理 `SELECT 42` 的回调演示如何返回查询结果，运行后输出 `Adapter verified 1 record`。 [示例代码](examples/registry-adapter/main.mbt)
 

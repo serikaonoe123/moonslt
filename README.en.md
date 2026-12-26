@@ -13,7 +13,7 @@ Use MoonBit `1.0.0-rc1+3c0520448` and a C compiler.
 Download `basic.slt` into the current directory, then install and run the CLI. [Example file](https://raw.githubusercontent.com/serikaonoe123/moonslt/a3f91bed9a7222c355a5cd47a486afe07d5360bc/examples/basic.slt) · [Mooncakes package](https://mooncakes.io/docs/serikaonoe123/moonslt)
 
 ```sh
-moon install serikaonoe123/moonslt/cmd/moonslt@0.1.0 --bin ./bin
+moon install serikaonoe123/moonslt/cmd/moonslt --bin ./bin
 ./bin/moonslt basic.slt
 ```
 
@@ -40,13 +40,13 @@ moon run cmd/moonslt --target native -- examples/
 
 The CLI continues through the batch and prints the number of passing files, failing files and input errors. If any input fails to open, the batch exits with status `2`. A batch with test failures and readable inputs exits with status `1`. The `--legacy-sum-overflow-line` option selects a line in one explicit test file.
 
-When running from source, use `moon run cmd/moonslt --target native -- --help` to print the usage. Place `--` before the file list to pass a filename beginning with a hyphen, as in `moon run cmd/moonslt --target native -- -- -case.slt`.
+When running from source, use `moon run cmd/moonslt --target native -- --help` to print the usage. Place `--` before the file list and quote filenames beginning with a hyphen, as in `moon run cmd/moonslt --target native -- -- '-case.slt'`.
 
 The MoonDB example uses one adapter to run an upstream DuckDB test file on SQLite and DuckDB. [Cross-engine example](examples/moondb/README.en.md)
 
 ## Use MoonSLT in a MoonBit project
 
-Run `moon add serikaonoe123/moonslt@0.1.0` in your project and add `"serikaonoe123/moonslt" @slt` to the importing package's `moon.pkg`. Call `@slt.run` with an `execute` callback for statements and a `query` callback that returns the column count and rows. Supply the actual column count even when a query returns zero rows.
+Run `moon add serikaonoe123/moonslt` in your project and add `"serikaonoe123/moonslt" @slt` to the importing package's `moon.pkg`. Call `@slt.run` with an `execute` callback for statements and a `query` callback that returns the column count and rows. Supply the actual column count even when a query returns zero rows.
 
 The minimal example in the repository depends on the published `0.1.0` release. Its query callback handles `SELECT 42` and shows how to return a typed result. It prints `Adapter verified 1 record`. [Example source](examples/registry-adapter/main.mbt)
 
